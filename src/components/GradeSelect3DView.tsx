@@ -1,246 +1,220 @@
-import { CheckCircle2, GraduationCap, Lock, Play } from 'lucide-react';
-import { getSubjectChapters, getSubjectExamId } from '../game3d/curriculum';
+import { ArrowLeft, ArrowRight, GraduationCap, MapPin, Users } from 'lucide-react';
+import { ASSETS } from '../data/worlds';
 import {
-  getBabsByGrade,
   getGradeCompletedCount,
-  isBabUnlocked,
   PlayerProgress3D,
   WORLD_THEMES,
 } from '../game3d/curriculumData';
-import { getSubjectsForGrade, GradeNumber, RELIGIONS } from '../game3d/inventoryData';
+import { GradeNumber } from '../game3d/inventoryData';
+import { ResilientImage } from './ResilientImage';
 
 interface GradeSelect3DViewProps {
   progress: PlayerProgress3D;
-  onSelectGradeAndBab: (grade: GradeNumber, babOrder: 1 | 2 | 3 | 4) => void;
-  onLaunchWorld: (grade: GradeNumber, babOrder: 1 | 2 | 3 | 4) => void;
-  onTriggerGradeUp?: (fromGrade: GradeNumber) => void;
+  onSelectGrade: (grade: GradeNumber) => void;
+  onBack: () => void;
 }
+
+const GRADE_VISUALS: Record<
+  GradeNumber,
+  {
+    accentBg: string;
+    cardBorder: string;
+    tagText: string;
+    imageSrc: string;
+    scrimClass: string;
+    subThemeLabel: string;
+  }
+> = {
+  1: {
+    accentBg: 'bg-sky-500',
+    cardBorder: 'border-sky-200 hover:border-sky-400',
+    tagText: 'text-sky-700',
+    imageSrc: ASSETS.heroBanner,
+    scrimClass: 'from-sky-950/90 via-sky-900/35 to-transparent',
+    subThemeLabel: 'Negeri Pelangi · Awal Ilmu',
+  },
+  2: {
+    accentBg: 'bg-amber-500',
+    cardBorder: 'border-amber-200 hover:border-amber-400',
+    tagText: 'text-amber-700',
+    imageSrc: ASSETS.heroNusantara,
+    scrimClass: 'from-amber-950/90 via-amber-900/35 to-transparent',
+    subThemeLabel: 'Desa Ceria · Gotong Royong',
+  },
+  3: {
+    accentBg: 'bg-sky-700',
+    cardBorder: 'border-sky-200 hover:border-teal-500',
+    tagText: 'text-teal-700',
+    imageSrc: ASSETS.backdropForest,
+    scrimClass: 'from-blue-950/90 via-teal-900/35 to-transparent',
+    subThemeLabel: 'Rimba Zamrud · Candi Ilmu',
+  },
+  4: {
+    accentBg: 'bg-cyan-600',
+    cardBorder: 'border-cyan-200 hover:border-cyan-400',
+    tagText: 'text-cyan-700',
+    imageSrc: ASSETS.backdropArchipelago,
+    scrimClass: 'from-blue-950/90 via-cyan-900/35 to-transparent',
+    subThemeLabel: 'Kepulauan Teka-Teki · Logika',
+  },
+  5: {
+    accentBg: 'bg-violet-600',
+    cardBorder: 'border-violet-200 hover:border-violet-400',
+    tagText: 'text-violet-700',
+    imageSrc: ASSETS.heroBanner,
+    scrimClass: 'from-violet-950/90 via-blue-900/40 to-transparent',
+    subThemeLabel: 'Kampus Sains · Observatorium',
+  },
+  6: {
+    accentBg: 'bg-blue-800',
+    cardBorder: 'border-blue-200 hover:border-amber-500',
+    tagText: 'text-blue-800',
+    imageSrc: ASSETS.heroNusantara,
+    scrimClass: 'from-blue-950/90 via-amber-900/35 to-transparent',
+    subThemeLabel: 'Benteng Emas · Penjaga Ilmu',
+  },
+};
 
 export function GradeSelect3DView({
   progress,
-  onSelectGradeAndBab,
-  onLaunchWorld,
-  onTriggerGradeUp,
+  onSelectGrade,
+  onBack,
 }: GradeSelect3DViewProps) {
-  const selectedWorld = WORLD_THEMES[progress.activeGrade];
-  const babs = getBabsByGrade(progress.activeGrade);
-  const subjects = getSubjectsForGrade(progress.activeGrade, progress.englishEnabled);
-  const religionLabel =
-    RELIGIONS.find((r) => r.id === progress.religion)?.label ?? 'Islam';
-  const hasPassedExamInGrade = subjects.some((s) =>
-    progress.completedSubjectExams.includes(
-      getSubjectExamId(progress.activeGrade, s.id, progress.religion)
-    )
-  );
-
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <div>
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-          Pilih Kelas & Sistem Bab Berurutan
-        </h2>
-        <p className="text-sm text-slate-600 mt-1">
-          Pilih jenjang Kelas 1 hingga Kelas 6 SD. Pada setiap kelas, Bab 1 terbuka terlebih dahulu dan Bab berikutnya terbuka setelah Bab sebelumnya selesai.
-        </p>
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-6 space-y-6">
+      {/* Page Header with Back Navigation */}
+      <div className="rounded-3xl bg-white border border-sky-200 p-5 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onBack}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-blue-950 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>Kembali</span>
+            </button>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-blue-950 flex items-center gap-2">
+              <GraduationCap className="w-7 h-7 text-sky-600 shrink-0" />
+              <span>Pilih Kelas (Kelas 1 – 6 SD)</span>
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Pilih kelas untuk membuka halaman pilihan Bab 1 sampai Bab 6 dan memulai petualangan dunia 3D sesuai jenjangmu.
+          </p>
+        </div>
       </div>
 
-      {/* Grade 1..6 Selector Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* Dedicated Kelas 1 - 6 World Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {([1, 2, 3, 4, 5, 6] as GradeNumber[]).map((grade) => {
-          const w = WORLD_THEMES[grade];
+          const world = WORLD_THEMES[grade];
           const done = getGradeCompletedCount(progress, grade);
-          const active = progress.activeGrade === grade;
+          const isCurrent = progress.activeGrade === grade;
+          const visual = GRADE_VISUALS[grade];
+          const pct = Math.round((done / 6) * 100);
+
           return (
             <button
               key={grade}
               type="button"
-              onClick={() => onSelectGradeAndBab(grade, 1)}
-              className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-                active
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-lg'
-                  : 'bg-white text-slate-900 border-slate-200 hover:border-emerald-400'
+              onClick={() => onSelectGrade(grade)}
+              className={`rounded-3xl bg-white border text-left overflow-hidden shadow-sm hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between group ${
+                isCurrent
+                  ? 'border-sky-500 ring-2 ring-sky-400/35'
+                  : visual.cardBorder
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="px-2 py-0.5 rounded-md text-[11px] font-extrabold text-white"
-                  style={{ backgroundColor: w.badgeColor }}
-                >
-                  Kelas {grade}
-                </span>
-                <span
-                  className={`font-mono text-xs font-bold ${
-                    active ? 'text-amber-300' : 'text-slate-500'
+              {/* Class World Illustration Header */}
+              <div>
+                <div className="relative aspect-[16/9] bg-sky-800 overflow-hidden">
+                  <ResilientImage
+                    src={visual.imageSrc}
+                    alt={`Ilustrasi ${world.worldName} Kelas ${grade} SD`}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                    fallbackLabel={`Kelas ${grade} · ${world.worldName}`}
+                  />
+                  <div
+                    className={`absolute inset-0 bg-gradient-to-t ${visual.scrimClass}`}
+                  />
+                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                    <span
+                      className={`px-3 py-1 rounded-xl text-white text-xs font-extrabold shadow-sm ${visual.accentBg}`}
+                    >
+                      Kelas {grade} SD
+                    </span>
+                    <span className="px-2.5 py-1 rounded-xl bg-blue-950/85 text-amber-300 font-mono text-xs font-extrabold tabular-nums">
+                      {done}/6 Bab
+                    </span>
+                  </div>
+                  <div className="absolute bottom-3 left-3.5 right-3.5">
+                    <p className="text-[11px] font-bold text-amber-300 truncate">
+                      {visual.subThemeLabel}
+                    </p>
+                    <h3 className="font-display text-lg sm:text-xl font-extrabold text-white leading-tight truncate">
+                      {world.worldName}
+                    </h3>
+                  </div>
+                </div>
+
+                {/* World Identity & Details */}
+                <div className="p-5 space-y-3">
+                  <p className={`text-xs font-extrabold ${visual.tagText}`}>
+                    {world.tagline}
+                  </p>
+                  <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                    {world.description}
+                  </p>
+
+                  <div className="space-y-1.5 pt-1 text-[11px] font-semibold text-slate-600">
+                    <p className="flex items-start gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-blue-950">Dunia:</strong>{' '}
+                        {world.architectureTitle}
+                      </span>
+                    </p>
+                    <p className="flex items-start gap-1.5">
+                      <Users className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-blue-950">Karakter & Pemandu:</strong>{' '}
+                        {world.heroRoleName.split('·')[0].trim()} · {world.npcs.map((n) => n.name).join(', ')}
+                      </span>
+                    </p>
+                  </div>
+
+                  {/* Progress Track */}
+                  <div className="pt-1 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                      <span>Progres Bab</span>
+                      <span className="font-mono text-blue-950 tabular-nums">{pct}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-sky-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${visual.accentBg}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Card Action Footer */}
+              <div className="px-5 pb-5">
+                <div
+                  className={`w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-colors ${
+                    isCurrent
+                      ? 'bg-orange-500 group-hover:bg-orange-600 text-white shadow-sm'
+                      : 'bg-blue-950 group-hover:bg-blue-900 text-white'
                   }`}
                 >
-                  {done}/4
-                </span>
+                  <span>Pilih Kelas {grade} & Lihat Bab</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </div>
               </div>
-              <p className="font-display text-sm font-extrabold mt-2 leading-snug">
-                {w.worldName}
-              </p>
-              <p
-                className={`text-[10px] mt-1 line-clamp-1 ${
-                  active ? 'text-slate-300' : 'text-slate-500'
-                }`}
-              >
-                {w.heroRoleName}
-              </p>
             </button>
           );
         })}
-      </div>
-
-      {/* Selected Grade World & Sequential Babs */}
-      <div className="rounded-3xl bg-white border border-slate-200 p-6 shadow-sm space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
-          <div className="space-y-1.5 max-w-2xl">
-            <span
-              className="inline-block px-3 py-1 rounded-lg text-white text-xs font-extrabold"
-              style={{ backgroundColor: selectedWorld.badgeColor }}
-            >
-              {selectedWorld.tagline}
-            </span>
-            <h3 className="font-display text-2xl font-extrabold text-slate-900">
-              {selectedWorld.worldName}
-            </h3>
-            <p className="text-sm text-slate-600">{selectedWorld.description}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
-              <div className="px-3 py-2 rounded-xl bg-sky-50 border border-sky-200">
-                <p className="text-[10px] font-extrabold uppercase text-sky-900">Karakter Utama</p>
-                <p className="text-xs font-bold text-slate-800">{selectedWorld.heroRoleName}</p>
-              </div>
-              <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200">
-                <p className="text-[10px] font-extrabold uppercase text-emerald-900">Arsitektur & Alam</p>
-                <p className="text-xs font-bold text-slate-800">{selectedWorld.architectureTitle}</p>
-              </div>
-              <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
-                <p className="text-[10px] font-extrabold uppercase text-amber-900">Makhluk Hidup</p>
-                <p className="text-xs font-bold text-slate-800">{selectedWorld.creatureNames}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5 pt-2">
-              {subjects.map((subj) => {
-                const chs = getSubjectChapters(
-                  progress.activeGrade,
-                  subj.id,
-                  progress.religion
-                );
-                const doneChs = chs.filter((c) =>
-                  progress.completedChapters.includes(c.id)
-                ).length;
-                return (
-                  <span
-                    key={subj.id}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold"
-                  >
-                    {subj.id === 'agama' ? `Agama (${religionLabel})` : subj.shortName}{' '}
-                    <span className="text-emerald-700 font-mono">
-                      ({doneChs}/{chs.length})
-                    </span>
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => onLaunchWorld(progress.activeGrade, progress.activeBab)}
-              className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center gap-2 shadow cursor-pointer"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Masuk Dunia Kelas {progress.activeGrade} (Bab {progress.activeBab})</span>
-            </button>
-
-            {hasPassedExamInGrade && onTriggerGradeUp && (
-              <button
-                type="button"
-                onClick={() => onTriggerGradeUp(progress.activeGrade)}
-                className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow cursor-pointer"
-              >
-                <GraduationCap className="w-4 h-4" />
-                <span>
-                  {progress.activeGrade < 6
-                    ? `Naik ke Kelas ${progress.activeGrade + 1}!`
-                    : 'Rayakan Wisuda SD!'}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 4 Sequential Chapters */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {babs.map((bab) => {
-            const unlocked = isBabUnlocked(progress, bab.grade, bab.babOrder);
-            const completed = progress.completedBabs.includes(bab.id);
-            const bestScore = progress.babScores[bab.id] ?? 0;
-            const isSelected = progress.activeBab === bab.babOrder;
-
-            return (
-              <div
-                key={bab.id}
-                className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
-                  !unlocked
-                    ? 'bg-slate-50 border-slate-200 opacity-80'
-                    : isSelected
-                    ? 'bg-emerald-50/70 border-emerald-500'
-                    : 'bg-white border-slate-200'
-                }`}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-extrabold text-slate-500">
-                      BAB {bab.babOrder}
-                    </span>
-                    {completed ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Selesai · Skor {bestScore}
-                      </span>
-                    ) : unlocked ? (
-                      <span className="px-2.5 py-0.5 rounded-lg bg-sky-100 text-sky-800 text-xs font-bold">
-                        Terbuka
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-200 text-slate-600 text-xs font-bold">
-                        <Lock className="w-3.5 h-3.5" />
-                        Terkunci
-                      </span>
-                    )}
-                  </div>
-
-                  <h4 className="font-display text-lg font-extrabold text-slate-900">
-                    {bab.title}
-                  </h4>
-                  <p className="text-xs text-slate-600">{bab.subtitle}</p>
-                  <p className="text-xs font-semibold text-amber-700">
-                    Hadiah: +{bab.rewardCoins} Koin · +{bab.rewardXp} XP · {bab.rewardItemName}
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-slate-200/70">
-                  {unlocked ? (
-                    <button
-                      type="button"
-                      onClick={() => onLaunchWorld(bab.grade, bab.babOrder)}
-                      className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>Mainkan Misi Bab {bab.babOrder} di Dunia 3D</span>
-                    </button>
-                  ) : (
-                    <div className="w-full py-2.5 px-4 rounded-xl bg-slate-200 text-slate-600 text-xs font-bold text-center">
-                      Selesaikan Bab {bab.babOrder - 1} terlebih dahulu untuk membuka
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

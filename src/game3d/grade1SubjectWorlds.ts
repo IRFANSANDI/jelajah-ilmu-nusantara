@@ -23,18 +23,56 @@ export type Grade1LabKind =
   | 'pjok-motion-coach'
   | 'combined-exam';
 
+export type Grade1PlaygroundGameId =
+  | 'math'
+  | 'indo'
+  | 'color-shape'
+  | 'motoric'
+  | 'logic';
+
 export type Grade1RegionId =
   | 'desa-ceria'
-  | 'kebun-pengetahuan'
-  | 'kota-sekolah'
+  | 'kebun-ajaib'
+  | 'sekolah-petualang'
   | 'hutan-misteri'
   | 'pantai-dan-laut'
   | 'pasar-sahabat'
   | 'kerajaan-ilmu'
-  | 'laboratorium-ilmuwan';
+  | 'taman-bermain';
+
+export const GRADE1_CORE_REGION_ORDER: Grade1RegionId[] = [
+  'desa-ceria',
+  'kebun-ajaib',
+  'sekolah-petualang',
+  'hutan-misteri',
+  'pantai-dan-laut',
+  'pasar-sahabat',
+  'kerajaan-ilmu',
+];
+
+export function normalizeGrade1RegionId(id: string): Grade1RegionId {
+  if (id === 'kebun-pengetahuan') return 'kebun-ajaib';
+  if (id === 'kota-sekolah') return 'sekolah-petualang';
+  if (id === 'laboratorium-ilmuwan') return 'kerajaan-ilmu';
+  if (
+    id === 'desa-ceria' ||
+    id === 'kebun-ajaib' ||
+    id === 'sekolah-petualang' ||
+    id === 'hutan-misteri' ||
+    id === 'pantai-dan-laut' ||
+    id === 'pasar-sahabat' ||
+    id === 'kerajaan-ilmu' ||
+    id === 'taman-bermain'
+  ) {
+    return id;
+  }
+  return 'desa-ceria';
+}
 
 export interface Grade1OpenWorldRegionMeta {
   id: Grade1RegionId;
+  orderNumber: number; // 1..7 for core chapters, 0 for Taman Bermain Ceria
+  isBonusHub?: boolean;
   name: string;
   subtitle: string;
   accentHex: string;
@@ -43,123 +81,193 @@ export interface Grade1OpenWorldRegionMeta {
   yaw: number;
   radius: number;
   description: string;
+  missionShort: string;
   relatedSubjects: SubjectId[];
 }
 
 export const GRADE1_OPEN_WORLD_REGIONS: Grade1OpenWorldRegionMeta[] = [
   {
     id: 'desa-ceria',
+    orderNumber: 1,
     name: 'Desa Ceria',
-    subtitle: 'Rumah Hangat & Taman Bermain',
+    subtitle: 'Rumah Ceria & Huruf Pertama',
     accentHex: '#0284C7',
-    spawnX: -12,
-    spawnZ: 8,
-    yaw: 0.35,
-    radius: 26,
-    description: 'Pusat awal petualangan berisi Rumah Ceria (interior 3D lengkap), Taman Bermain pelangi, Taman Angka, dan Rumah Huruf.',
+    spawnX: -112,
+    spawnZ: 0.5,
+    yaw: Math.PI / 2,
+    radius: 17,
+    description: 'Awal petualangan! Masuk Rumah Ceria dan susun huruf & angka.',
+    missionShort: 'Masuk Rumah Ceria atau selesaikan kuis pembuka',
     relatedSubjects: ['bahasa-indonesia', 'pjok', 'seni-budaya'],
   },
   {
-    id: 'kebun-pengetahuan',
-    name: 'Kebun Pengetahuan',
-    subtitle: 'Tanaman, Hewan & Sumur Air',
+    id: 'kebun-ajaib',
+    orderNumber: 2,
+    name: 'Kebun Ajaib',
+    subtitle: 'Buah, Sumur & Pondok Kebun',
     accentHex: '#16A34A',
-    spawnX: -48,
-    spawnZ: -20,
-    yaw: 0.4,
-    radius: 22,
-    description: 'Kebun apel dan jeruk segar, petak tanaman 3 tahap pertumbuhan, sumur air timba, serta kandang kelinci dan domba jinak.',
+    spawnX: -76,
+    spawnZ: 1.0,
+    yaw: Math.PI / 2,
+    radius: 17,
+    description: 'Petik buah manis, siram bunga di petak tanam, dan beri makan kelinci.',
+    missionShort: 'Petik buah, siram tanaman, atau kunjungi Pondok Kebun',
     relatedSubjects: ['ipas', 'matematika'],
   },
   {
-    id: 'kota-sekolah',
-    name: 'Kota Sekolah',
-    subtitle: 'Sekolah, Perpustakaan & Rumah Ibadah',
+    id: 'sekolah-petualang',
+    orderNumber: 3,
+    name: 'Sekolah Petualang',
+    subtitle: 'Kelas, Perpustakaan & Ibadah',
     accentHex: '#4F46E5',
-    spawnX: -18,
-    spawnZ: -38,
-    yaw: 0.1,
-    radius: 26,
-    description: 'Kawasan kota pendidikan dengan Sekolah Nusantara, Perpustakaan Ceria, serta tempat ibadah sesuai agama siswa.',
+    spawnX: -40,
+    spawnZ: 1.0,
+    yaw: Math.PI / 2,
+    radius: 17,
+    description: 'Masuk Sekolah Nusantara, Perpustakaan Ceria, dan rumah ibadah.',
+    missionShort: 'Kunjungi Sekolah Nusantara atau Perpustakaan Ceria',
     relatedSubjects: ['bahasa-indonesia', 'agama', 'pancasila', 'bahasa-inggris'],
   },
   {
+    id: 'taman-bermain',
+    orderNumber: 0,
+    isBonusHub: true,
+    name: 'Taman Bermain Ceria',
+    subtitle: 'Main Bebas & 5 Mini-Game',
+    accentHex: '#EC4899',
+    spawnX: -18,
+    spawnZ: 12,
+    yaw: 0,
+    radius: 21,
+    description: 'Ayunan, perosotan, jungkat-jungkit, sepak bola, dan 5 mini-game seru!',
+    missionShort: 'Selalu terbuka! Bermain bebas atau raih bintang mini-game',
+    relatedSubjects: ['pjok', 'matematika', 'bahasa-indonesia', 'seni-budaya'],
+  },
+  {
     id: 'hutan-misteri',
+    orderNumber: 4,
     name: 'Hutan Misteri',
-    subtitle: 'Ekosistem Hutan & Zona Aman',
+    subtitle: 'Pos Hutan, Flora & Zona Aman',
     accentHex: '#059669',
-    spawnX: 38,
-    spawnZ: -34,
-    yaw: -0.4,
-    radius: 24,
-    description: 'Hutan tropis rimbun penuh pohon buah liar, flora hutan, dan hewan liar yang harus dihindari menuju Zona Aman.',
+    spawnX: -3,
+    spawnZ: 1.0,
+    yaw: Math.PI / 2,
+    radius: 17,
+    description: 'Amati flora hutan, pilah sampah, dan berlindung di Zona Aman!',
+    missionShort: 'Masuk Pos Hutan atau bersihkan alam di Hutan Misteri',
     relatedSubjects: ['ipas', 'pjok', 'bahasa-indonesia'],
   },
   {
     id: 'pantai-dan-laut',
+    orderNumber: 5,
     name: 'Pantai dan Laut',
-    subtitle: 'Dermaga Kayu, Warna & Bentuk',
+    subtitle: 'Dermaga, Balai Pantai & Warna',
     accentHex: '#0891B2',
-    spawnX: 40,
-    spawnZ: 36,
-    yaw: -0.5,
-    radius: 26,
-    description: 'Pantai berpasir hangat, dermaga kayu yang bisa dijelajahi di atas laut jernih, perahu, serta Plaza Bentuk & Warna.',
-    relatedSubjects: ['matematika', 'seni-budaya', 'muatan-lokal'],
+    spawnX: 42,
+    spawnZ: 1.0,
+    yaw: Math.PI / 2,
+    radius: 21,
+    description: 'Jelajahi dermaga kayu, Balai Pantai, Plaza Bentuk, dan senam pantai.',
+    missionShort: 'Jelajahi Balai Pantai atau Plaza Bentuk & Warna',
+    relatedSubjects: ['matematika', 'seni-budaya', 'muatan-lokal', 'pjok'],
   },
   {
     id: 'pasar-sahabat',
+    orderNumber: 6,
     name: 'Pasar Sahabat',
     subtitle: 'Jual Beli Buah & Koin Rupiah',
     accentHex: '#D97706',
-    spawnX: -42,
-    spawnZ: 34,
-    yaw: 0.5,
-    radius: 22,
-    description: 'Pasar rakyat ramah anak untuk menjual buah hasil panen, berbelanja perlengkapan sekolah, dan berlatih hitung uang Rupiah.',
+    spawnX: 78,
+    spawnZ: 1.0,
+    yaw: Math.PI / 2,
+    radius: 17,
+    description: 'Jual buah panen, beli alat sekolah, dan berlatih hitung uang Rupiah.',
+    missionShort: 'Masuk Pasar Sahabat atau berbelanja di Kedai Rupiah',
     relatedSubjects: ['matematika', 'pancasila', 'muatan-lokal'],
   },
   {
     id: 'kerajaan-ilmu',
+    orderNumber: 7,
     name: 'Kerajaan Ilmu',
-    subtitle: 'Istana Pengetahuan & Ujian Akhir',
+    subtitle: 'Istana, Lab Sains & Ujian Akhir',
     accentHex: '#7C3AED',
-    spawnX: 40,
-    spawnZ: 2,
-    yaw: -1.57,
-    radius: 24,
-    description: 'Istana megah di timur jembatan tempat memajang karya seni dan menghadapi Ujian Akhir Gabungan Kelas 1.',
-    relatedSubjects: ['pancasila', 'bahasa-indonesia', 'matematika', 'seni-budaya'],
-  },
-  {
-    id: 'laboratorium-ilmuwan',
-    name: 'Laboratorium Ilmuwan Muda',
-    subtitle: 'Eksperimen Sains & Bangun Ruang 3D',
-    accentHex: '#0D9488',
-    spawnX: 24,
-    spawnZ: 22,
-    yaw: -1.57,
-    radius: 18,
-    description: 'Kawasan riset cilik tempat anak menguji benda padat-cair, cahaya-bayangan, listrik sederhana, dan hologram bangun ruang kubus bersama Prof. Cilik Nabil.',
-    relatedSubjects: ['ipas', 'matematika'],
+    spawnX: 110,
+    spawnZ: 1.0,
+    yaw: Math.PI / 2,
+    radius: 20,
+    description: 'Istana pengetahuan, Lab Ilmuwan Muda, galeri seni, dan Ujian Akhir.',
+    missionShort: 'Masuk Istana / Lab Ilmuwan & taklukkan Ujian Akhir',
+    relatedSubjects: ['pancasila', 'bahasa-indonesia', 'matematika', 'seni-budaya', 'ipas'],
   },
 ];
 
+export interface Grade1RegionProgressState {
+  completedSet: Set<Grade1RegionId>;
+  unlockedSet: Set<Grade1RegionId>;
+  activeRegionId: Grade1RegionId;
+  nextTargetRegion: Grade1OpenWorldRegionMeta;
+  allCompleted: boolean;
+}
+
+export function getGrade1RegionProgress(
+  completedRaw: string[] = []
+): Grade1RegionProgressState {
+  const completedSet = new Set<Grade1RegionId>();
+  for (const r of completedRaw) {
+    const norm = normalizeGrade1RegionId(r);
+    if (norm !== 'taman-bermain') completedSet.add(norm);
+  }
+
+  const unlockedSet = new Set<Grade1RegionId>(['desa-ceria', 'taman-bermain']);
+  let activeRegionId: Grade1RegionId = 'desa-ceria';
+  let foundActive = false;
+
+  for (let i = 0; i < GRADE1_CORE_REGION_ORDER.length; i++) {
+    const regId = GRADE1_CORE_REGION_ORDER[i];
+    if (i === 0 || completedSet.has(GRADE1_CORE_REGION_ORDER[i - 1])) {
+      unlockedSet.add(regId);
+    }
+    if (!foundActive && !completedSet.has(regId)) {
+      activeRegionId = regId;
+      foundActive = true;
+    }
+  }
+
+  const allCompleted = GRADE1_CORE_REGION_ORDER.every((id) => completedSet.has(id));
+  if (allCompleted) {
+    activeRegionId = 'kerajaan-ilmu';
+  }
+
+  const nextTargetRegion =
+    GRADE1_OPEN_WORLD_REGIONS.find((r) => r.id === activeRegionId) ??
+    GRADE1_OPEN_WORLD_REGIONS[0];
+
+  return {
+    completedSet,
+    unlockedSet,
+    activeRegionId,
+    nextTargetRegion,
+    allCompleted,
+  };
+}
+
 export function findGrade1RegionAt(x: number, z: number): Grade1OpenWorldRegionMeta {
+  // Check Taman Bermain Ceria branch south of main road first when z > 10 & x around -18
+  if (z > 9 && x > -34 && x < -2) {
+    return (
+      GRADE1_OPEN_WORLD_REGIONS.find((r) => r.id === 'taman-bermain') ??
+      GRADE1_OPEN_WORLD_REGIONS[0]
+    );
+  }
+
   let closest = GRADE1_OPEN_WORLD_REGIONS[0];
-  let bestScore = Infinity;
+  let bestDist = Infinity;
   for (const reg of GRADE1_OPEN_WORLD_REGIONS) {
-    const dx = x - reg.spawnX;
-    const dz = z - reg.spawnZ;
-    const dist = Math.hypot(dx, dz);
-    if (dist < reg.radius && dist < bestScore) {
-      bestScore = dist;
+    if (reg.id === 'taman-bermain') continue;
+    const d = Math.hypot(x - reg.spawnX, z - reg.spawnZ);
+    if (d < bestDist) {
+      bestDist = d;
       closest = reg;
-    } else if (bestScore === Infinity) {
-      const normalized = dist / reg.radius;
-      if (normalized < 1.35) {
-        closest = reg;
-      }
     }
   }
   return closest;
@@ -194,7 +302,21 @@ export interface Grade1WorldStationSpec {
     | 'exam-throne'
     | 'boat-dock'
     | 'reading-spot'
-    | 'pjok-coach';
+    | 'pjok-coach'
+    | 'slide-ride'
+    | 'swing-ride'
+    | 'seesaw-ride'
+    | 'soccer-ball'
+    | 'carousel-ride'
+    | 'sandbox-play'
+    | 'block-area'
+    | 'ball-pit'
+    | 'climb-wall'
+    | 'lever-gate'
+    | 'target-hit'
+    | 'sequence-pad'
+    | 'pond-fish'
+    | 'playground-minigame';
   x: number;
   z: number;
   colorHex: number;
@@ -204,6 +326,7 @@ export interface Grade1WorldStationSpec {
   noteIndex?: number;
   isRotten?: boolean;
   isOrganic?: boolean;
+  playgroundGameId?: Grade1PlaygroundGameId;
 }
 
 export interface Grade1BagState {
@@ -599,8 +722,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: `Dunia Kerohanian · ${rel.sanctuaryName}`,
-        introStory: rel.introStory,
-        discoveryGoalText: `Kunjungi ${rel.sanctuaryName} & pelajari 3 pos akhlak mulia!`,
+        introStory: `Kunjungi ${rel.sanctuaryName} dan pelajari doa serta sikap baik.`,
+        discoveryGoalText: `Jelajahi ${rel.sanctuaryName} & pelajari 3 pos kebaikan!`,
         labTitle: 'Praktik Ibadah & Budi Pekerti',
         labKind: 'agama-practice',
         accentHex: rel.accentHex,
@@ -609,8 +732,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: 'Kota Kebersamaan',
-        introStory: 'Kota Kebersamaan bersih dan damai! Bantu warga memilah sampah organik/anorganik dan kenali 5 simbol Garuda Pancasila.',
-        discoveryGoalText: 'Pungut sampah & pilah ke tong yang benar, lalu periksa Monumen 5 Sila!',
+        introStory: 'Bantu pilah sampah dan kenali 5 simbol Garuda Pancasila!',
+        discoveryGoalText: 'Pilah sampah ke tong benar & cek Monumen 5 Sila!',
         labTitle: 'Lab Pilah Sampah & 5 Sila Garuda',
         labKind: 'pancasila-sort',
         accentHex: '#DC2626',
@@ -619,8 +742,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: 'Desa Huruf dan Cerita',
-        introStory: 'Temukan huruf tersembunyi di Rumah Huruf dan Perpustakaan, lalu rangkai menjadi suku kata dan kata utuh!',
-        discoveryGoalText: 'Ambil balok kata, susun di Meja Rumah Huruf, atau buka Papan Rangkai Kata!',
+        introStory: 'Temukan balok huruf dan rangkai kata di Desa Ceria!',
+        discoveryGoalText: 'Ambil balok kata lalu susun di meja Rumah Huruf!',
         labTitle: 'Papan Rangkai Suku Kata & Bacaan',
         labKind: 'word-builder',
         accentHex: '#0284C7',
@@ -629,8 +752,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: 'Kerajaan Balok Angka',
-        introStory: 'Petik buah apel & jeruk langsung dari pohon, pilah buah bagus dan busuk, hitung tas panenmu, dan putar Jaring-Jaring Kubus 3D!',
-        discoveryGoalText: 'Petik buah di kebun, pilah ke keranjang, atau jelajahi Kubus 3D interaktif!',
+        introStory: 'Petik buah, hitung jumlahnya, dan putar Kubus 3D!',
+        discoveryGoalText: 'Petik buah segar & susun Jaring Kubus 3D!',
         labTitle: 'Kebun Hitung & Kubus Jaring 3D',
         labKind: 'math-orchard-cube',
         accentHex: '#059669',
@@ -639,8 +762,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: 'Hutan dan Alam',
-        introStory: 'Tanam benih dan siram hingga mekar, beri makan kelinci jinak, dan waspada! Jika hewan liar mengejar, larilah ke Lingkaran Zona Aman!',
-        discoveryGoalText: 'Tanam & siram kebun, amati panca indera, serta gunakan Zona Aman!',
+        introStory: 'Tanam & siram bunga, lalu hindari serigala ke Zona Aman!',
+        discoveryGoalText: 'Siram kebun bunga, amati panca indera, & jaga alam!',
         labTitle: 'Buku Pengamatan Alam & Pancaindra',
         labKind: 'ipas-nature-lab',
         accentHex: '#16A34A',
@@ -649,8 +772,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: 'Pulau Gerak Sehat',
-        introStory: 'Lompati rintangan lintasan lari, jaga keseimbangan di balok titian, cuci tangan di wastafel bersih, dan pilih makanan bergizi!',
-        discoveryGoalText: 'Lompati gawang lari, lewati titian seimbang, dan cuci tangan bersih!',
+        introStory: 'Lompati rintangan, jaga seimbang, dan cuci tangan bersih!',
+        discoveryGoalText: 'Lompat gawang, lintasi titian, & cuci tangan!',
         labTitle: 'Panduan Gerak Sehat & Kebersihan',
         labKind: 'pjok-health-lab',
         accentHex: '#EA580C',
@@ -659,8 +782,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: 'Negeri Kreativitas',
-        introStory: 'Campur warna primer di Air Mancur Warna, mainkan nada gambang musik di gazebo, dan lukis karyamu untuk dipajang di Galeri 3D!',
-        discoveryGoalText: 'Tekan nada alat musik 3D, campur warna, & buat lukisanmu sendiri!',
+        introStory: 'Campur warna, mainkan gambang musik, dan lukis karyamu!',
+        discoveryGoalText: 'Bunyikan musik 3D, campur warna, & lukis di kanvas!',
         labTitle: 'Studio Gambar Kanvas & Alat Musik',
         labKind: 'seni-studio-music',
         accentHex: '#9333EA',
@@ -669,8 +792,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: 'English Adventure City',
-        introStory: 'Explore English Adventure City! Touch colorful 3D city objects to hear spoken English words and match their Indonesian meanings.',
-        discoveryGoalText: 'Sentuh objek kota 3D untuk mendengarkan pengucapan Bahasa Inggris!',
+        introStory: 'Touch 3D objects to hear English words and learn meanings!',
+        discoveryGoalText: 'Sentuh benda 3D untuk dengar suara Bahasa Inggris!',
         labTitle: 'Kartu Suara Bahasa Inggris',
         labKind: 'english-voice-cards',
         accentHex: '#4F46E5',
@@ -679,8 +802,8 @@ export function getGrade1SubjectFlowMeta(
       return {
         subjectId,
         worldName: `Kampung Budaya · ${reg.regionName}`,
-        introStory: `Selamat datang di Kampung Budaya! Lihat ${reg.houseName} khas ${reg.regionName}, cicipi ${reg.foodName}, dan mainkan ${reg.instrumentName}.`,
-        discoveryGoalText: `Kunjungi ${reg.houseName}, Warung Kuliner & Panggung ${reg.instrumentName}!`,
+        introStory: `Kenali ${reg.houseName}, ${reg.foodName}, dan alat musik ${reg.instrumentName}.`,
+        discoveryGoalText: `Kunjungi ${reg.houseName} & Panggung ${reg.instrumentName}!`,
         labTitle: 'Kamera Budaya & Bahasa Daerah',
         labKind: 'mulok-culture-cards',
         accentHex: reg.accentHex,
@@ -723,7 +846,7 @@ export function getGrade1ChapterActivityMeta(
             ? 'Bengkel Menulis Huruf & Kata'
             : 'Rangkai Kata Sederhana',
         labKind: 'word-builder',
-        recommendedRegionId: 'kota-sekolah',
+        recommendedRegionId: 'sekolah-petualang',
       };
     }
     return {
@@ -735,7 +858,7 @@ export function getGrade1ChapterActivityMeta(
           ? 'Panggung Cerita & Menyimak'
           : 'Penulis Kalimat Lengkap',
       labKind: 'sentence-builder',
-      recommendedRegionId: 'kota-sekolah',
+      recommendedRegionId: 'sekolah-petualang',
     };
   }
 
@@ -761,7 +884,7 @@ export function getGrade1ChapterActivityMeta(
             ? 'Kebun Penjumlahan Buah'
             : 'Kurangi & Hitung Sisa Buah',
         labKind: 'math-orchard-cube',
-        recommendedRegionId: 'kebun-pengetahuan',
+        recommendedRegionId: 'kebun-ajaib',
       };
     }
     if (num === 6) {
@@ -769,7 +892,7 @@ export function getGrade1ChapterActivityMeta(
         activityMode: 'geometry-cube',
         activityTitle: 'Lab Bangun Geometri & Jaring Kubus 3D',
         labKind: 'math-orchard-cube',
-        recommendedRegionId: 'laboratorium-ilmuwan',
+        recommendedRegionId: 'kerajaan-ilmu',
       };
     }
     if (num === 7) {
@@ -794,7 +917,7 @@ export function getGrade1ChapterActivityMeta(
         activityMode: 'senses-body',
         activityTitle: 'Lab Tubuh, Pancaindra & Cuci Tangan',
         labKind: 'ipas-nature-lab',
-        recommendedRegionId: 'kebun-pengetahuan',
+        recommendedRegionId: 'kebun-ajaib',
       };
     }
     if (num === 2 || num === 3) {
@@ -805,7 +928,7 @@ export function getGrade1ChapterActivityMeta(
             ? 'Kebun Tumbuh & Perawatan Biji'
             : 'Satwa Sahabat, Cuaca & Zona Aman',
         labKind: 'ipas-nature-lab',
-        recommendedRegionId: num === 2 ? 'kebun-pengetahuan' : 'hutan-misteri',
+        recommendedRegionId: num === 2 ? 'kebun-ajaib' : 'hutan-misteri',
       };
     }
     if (num === 4 || num === 5) {
@@ -816,7 +939,7 @@ export function getGrade1ChapterActivityMeta(
             ? 'Meja Benda Padat & Cair'
             : 'Lab Cahaya, Bayangan & Hemat Listrik',
         labKind: 'ipas-nature-lab',
-        recommendedRegionId: 'laboratorium-ilmuwan',
+        recommendedRegionId: 'kerajaan-ilmu',
       };
     }
     return {
@@ -843,7 +966,7 @@ export function getGrade1ChapterActivityMeta(
           ? 'Pilah Sampah & Hidup Rukun'
           : '5 Simbol Garuda Pancasila',
       labKind: 'pancasila-sort',
-      recommendedRegionId: num === 6 ? 'kerajaan-ilmu' : 'kota-sekolah',
+      recommendedRegionId: num === 6 ? 'kerajaan-ilmu' : 'sekolah-petualang',
     };
   }
 
@@ -853,7 +976,7 @@ export function getGrade1ChapterActivityMeta(
       activityMode: `agama-${religion}-b${num}`,
       activityTitle: `${rel.sanctuaryName} · Praktik Bab ${num}`,
       labKind: 'agama-practice',
-      recommendedRegionId: 'kota-sekolah',
+      recommendedRegionId: 'sekolah-petualang',
     };
   }
 
@@ -866,7 +989,7 @@ export function getGrade1ChapterActivityMeta(
             ? 'Lintasan Lari & Lompat Lokomotor'
             : 'Senam Gerak di Tempat & Bola',
         labKind: 'pjok-motion-coach',
-        recommendedRegionId: 'desa-ceria',
+        recommendedRegionId: 'taman-bermain',
       };
     }
     return {
@@ -919,7 +1042,7 @@ export function getGrade1ChapterActivityMeta(
           ? 'My Family & Animals'
           : 'Fresh Fruits & Action Words',
       labKind: 'english-voice-cards',
-      recommendedRegionId: 'kota-sekolah',
+      recommendedRegionId: 'sekolah-petualang',
     };
   }
 
@@ -935,19 +1058,20 @@ export function getGrade1ChapterActivityMeta(
 
 function makeG1Collectibles(prefix: string): CollectibleSpawn[] {
   return [
-    { id: `${prefix}-c1`, kind: 'coin', x: -8.5, z: 3.5, valueCoins: 10, valueScore: 50 },
-    { id: `${prefix}-c2`, kind: 'coin', x: -4.0, z: 1.0, valueCoins: 10, valueScore: 50 },
-    { id: `${prefix}-c3`, kind: 'coin', x: 8.5, z: 1.5, valueCoins: 15, valueScore: 75 },
-    { id: `${prefix}-c4`, kind: 'coin', x: 18.0, z: 4.5, valueCoins: 10, valueScore: 50 },
-    { id: `${prefix}-c5`, kind: 'coin', x: 23.5, z: -6.5, valueCoins: 10, valueScore: 50 },
-    { id: `${prefix}-c6`, kind: 'coin', x: -13.0, z: -11.0, valueCoins: 10, valueScore: 50 },
-    { id: `${prefix}-c7`, kind: 'coin', x: -21.0, z: -15.0, valueCoins: 10, valueScore: 50 },
-    { id: `${prefix}-c8`, kind: 'coin', x: -24.0, z: 8.5, valueCoins: 10, valueScore: 50 },
-    { id: `${prefix}-g1`, kind: 'crystal', x: -25.0, z: -19.0, valueCoins: 20, valueScore: 100 },
-    { id: `${prefix}-g2`, kind: 'crystal', x: 28.0, z: 14.0, valueCoins: 20, valueScore: 100 },
-    { id: `${prefix}-s1`, kind: 'scroll', x: -12.0, z: -22.5, valueCoins: 25, valueScore: 150 },
-    { id: `${prefix}-s2`, kind: 'scroll', x: 28.5, z: -22.0, valueCoins: 25, valueScore: 150 },
-    { id: `${prefix}-s3`, kind: 'scroll', x: 24.0, z: 10.5, valueCoins: 25, valueScore: 150 },
+    { id: `${prefix}-c1`, kind: 'coin', x: -104, z: 0.0, valueCoins: 10, valueScore: 50 },
+    { id: `${prefix}-c2`, kind: 'coin', x: -90, z: 0.0, valueCoins: 10, valueScore: 50 },
+    { id: `${prefix}-c3`, kind: 'coin', x: -58, z: 0.0, valueCoins: 10, valueScore: 50 },
+    { id: `${prefix}-c4`, kind: 'coin', x: -24, z: 0.0, valueCoins: 10, valueScore: 50 },
+    { id: `${prefix}-c5`, kind: 'coin', x: -18, z: 16.0, valueCoins: 10, valueScore: 50 },
+    { id: `${prefix}-c6`, kind: 'coin', x: 21, z: 0.0, valueCoins: 15, valueScore: 75 },
+    { id: `${prefix}-c7`, kind: 'coin', x: 60, z: 0.0, valueCoins: 10, valueScore: 50 },
+    { id: `${prefix}-c8`, kind: 'coin', x: 96, z: 0.0, valueCoins: 10, valueScore: 50 },
+    { id: `${prefix}-g1`, kind: 'crystal', x: -76, z: 12.0, valueCoins: 20, valueScore: 100 },
+    { id: `${prefix}-g2`, kind: 'crystal', x: -18, z: 28.0, valueCoins: 20, valueScore: 100 },
+    { id: `${prefix}-g3`, kind: 'crystal', x: 43, z: 33.0, valueCoins: 20, valueScore: 100 },
+    { id: `${prefix}-s1`, kind: 'scroll', x: -40, z: 8.5, valueCoins: 25, valueScore: 150 },
+    { id: `${prefix}-s2`, kind: 'scroll', x: 0, z: 10.5, valueCoins: 25, valueScore: 150 },
+    { id: `${prefix}-s3`, kind: 'scroll', x: 78, z: 9.0, valueCoins: 25, valueScore: 150 },
   ];
 }
 
@@ -961,11 +1085,11 @@ export function getGrade1WorldTheme(
 
   const base = {
     grade: 1 as const,
-    fogDensity: 0.0078,
+    fogDensity: 0.0045,
     sunIntensity: 1.95,
     heroRoleName: 'Siswa Cerdas Kelas 1 SD',
-    heroRoleDesc: 'Karakter anak SD Kelas 1 yang berpakaian dan membawa perlengkapan sesuai dunia pelajarannya.',
-    landmarkPos: { x: -5.5, z: 10.5, rotY: 0.3 },
+    heroRoleDesc: 'Karakter anak SD Kelas 1 ceria di Negeri Pelangi.',
+    landmarkPos: { x: -112, z: -4.2, rotY: 0 },
   };
 
   switch (subjectId) {
@@ -977,9 +1101,9 @@ export function getGrade1WorldTheme(
           name: rel.mentorName,
           role: rel.mentorRole,
           roleStyle: religionRoleStyle,
-          x: -10.5,
-          z: 6.2,
-          facingY: 0.35,
+          x: -108.5,
+          z: 3.8,
+          facingY: -1.1,
           greeting: rel.greeting,
           story: rel.introStory,
           trivia: {
@@ -1001,9 +1125,9 @@ export function getGrade1WorldTheme(
           name: 'Kak Damai',
           role: 'Sahabat Budi Pekerti',
           roleStyle: 'student-friend',
-          x: 19.2,
-          z: -1.8,
-          facingY: -1.4,
+          x: 28.5,
+          z: 3.4,
+          facingY: -1.3,
           greeting: 'Di seberang jembatan ini ada pondok bakti & kasih sayang kepada keluarga.',
           story: 'Selalu ucapkan tolong, maaf, dan terima kasih dengan senyum tulus setiap hari!',
           trivia: {
@@ -1077,9 +1201,9 @@ export function getGrade1WorldTheme(
             name: 'Pak RT Slamet',
             role: 'Pemimpin Warga Kota',
             roleStyle: 'pancasila-guide',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: 'Ayo kerja bakti bersama! Pungut sampah di halaman lalu buang sesuai jenisnya: Organik (hijau) atau Anorganik (kuning).',
             story: 'Lingkungan bersih membuat semua warga hidup sehat dan rukun sesuai sila ke-3 Persatuan Indonesia!',
             trivia: {
@@ -1101,9 +1225,9 @@ export function getGrade1WorldTheme(
             name: 'Ibu Siti',
             role: 'Pemandu Aturan & Sopan Santun',
             roleStyle: 'teacher',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: 'Terima kasih sudah menyeberang jembatan dengan tertib! Jangan lupa ucapkan tolong dan terima kasih ya.',
             story: 'Berbagi bekal dan bermain adil dengan semua teman mencerminkan nilai Pancasila.',
             trivia: {
@@ -1153,9 +1277,9 @@ export function getGrade1WorldTheme(
             name: 'Bu Tari',
             role: 'Penjaga Kebun Buah Hitung',
             roleStyle: 'farmer',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: 'Lihat pohon buah di sekitar taman! Dekati buah apel & jeruk untuk memetik ke tas belanjamu, lalu pilah buah segar dan buah busuk.',
             story: 'Kamu juga bisa membuka Lab Kubus 3D untuk melihat jaring-jaring kubus melipat menjadi bangun ruang nyata!',
             trivia: {
@@ -1177,9 +1301,9 @@ export function getGrade1WorldTheme(
             name: 'Kak Kubi',
             role: 'Arsitek Bangun Ruang',
             roleStyle: 'scientist',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: 'Tahukah kamu berapa sisi yang dimiliki dadu atau kubus? Ada 6 sisi persegi yang sama luas!',
             story: 'Amati Menara Kubus dan coba lipat jaring-jaring kubus pada papan interaktif.',
             trivia: {
@@ -1229,9 +1353,9 @@ export function getGrade1WorldTheme(
             name: 'Kak Rimba',
             role: 'Pemandu Kebun & Satwa',
             roleStyle: 'farmer',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: 'Halo peneliti alam! Ambil air di sumur kebun, lalu siram petak tanaman agar biji tumbuh menjadi bunga!',
             story: 'Hati-hati bila serigala hutan mendekat — segera masuk ke Lingkaran Hijau Zona Aman agar kamu terlindungi.',
             trivia: {
@@ -1253,9 +1377,9 @@ export function getGrade1WorldTheme(
             name: 'Bu Indah',
             role: 'Penjaga Cuaca & Sungai',
             roleStyle: 'scientist',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: 'Dengarkan gemericik air sungai bersih menggunakan telingamu, dan rasakan sejuknya angin lewat kulit!',
             story: 'Lima pancaindra membantu kita mengenal dan menjaga lingkungan alam sekitar.',
             trivia: {
@@ -1305,9 +1429,9 @@ export function getGrade1WorldTheme(
             name: 'Coach Bimo',
             role: 'Pelatih Olahraga SD',
             roleStyle: 'coach',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: 'Sebelum berlari dan melompati gawang, ayo lakukan pemanasan ringan agar otot siap dan terhindar dari cedera!',
             story: 'Berjalan di atas balok titian biru sambil merentangkan tangan melatih keseimbangan tubuh.',
             trivia: {
@@ -1329,9 +1453,9 @@ export function getGrade1WorldTheme(
             name: 'Dokter Putri',
             role: 'Pembina Hidup Bersih & Gizi',
             roleStyle: 'scientist',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: 'Setelah berolahraga dan menyentuh tanah, segera cuci tangan pakai sabun dan minum air putih bersih!',
             story: 'Makan sayur, buah, lauk, dan sikat gigi sebelum tidur membuat badan kuat dan bebas kuman.',
             trivia: {
@@ -1381,9 +1505,9 @@ export function getGrade1WorldTheme(
             name: 'Kak Lala',
             role: 'Pelukis Negeri Kreativitas',
             roleStyle: 'artist',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: 'Halo seniman cilik! Tahukah kamu kalau Merah + Kuning menjadi Jingga, sedangkan Biru + Kuning menjadi Hijau?',
             story: 'Buka Studio Gambar Kanvas untuk melukis bebas — lukisanmu akan langsung dipajang di Galeri 3D di taman ini!',
             trivia: {
@@ -1405,9 +1529,9 @@ export function getGrade1WorldTheme(
             name: 'Mas Nada',
             role: 'Musisi Gambang Pelangi',
             roleStyle: 'musician',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: 'Berjalanlah di dekat Gazebo Musik untuk membunyikan tangga nada Do-Re-Mi-Fa-Sol-La-Si-Do!',
             story: 'Setiap tepuk tangan atau ayunan tari menirukan burung terbang bisa mengikuti ketukan cepat maupun lambat.',
             trivia: {
@@ -1457,9 +1581,9 @@ export function getGrade1WorldTheme(
             name: 'Miss Ena',
             role: 'English Guide',
             roleStyle: 'english-guide',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: 'Good morning, little explorer! Sentuh benda-benda di English Adventure City untuk mendengar cara mengucapkannya.',
             story: 'Remember: Red is Merah, Blue is Biru, Book is Buku, and Thank you means Terima kasih!',
             trivia: {
@@ -1481,9 +1605,9 @@ export function getGrade1WorldTheme(
             name: 'Uncle Leo',
             role: 'Number & Animal Keeper',
             roleStyle: 'teacher',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: 'Hello! Can you count One, Two, Three, Four, Five? Try clicking the English Voice Cards!',
             story: 'Practice speaking aloud every day so you feel confident and happy.',
             trivia: {
@@ -1533,9 +1657,9 @@ export function getGrade1WorldTheme(
             name: 'Mbah Rukun',
             role: `Tetua ${reg.regionName}`,
             roleStyle: 'mulok-elder',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: `${reg.greeting}! Di belakangmu berdiri megah ${reg.houseName} kebanggaan ${reg.regionName}.`,
             story: `Amati bentuk atap ${reg.houseName} lalu cicipi ${reg.foodName} di Warung Budaya!`,
             trivia: {
@@ -1557,9 +1681,9 @@ export function getGrade1WorldTheme(
             name: 'Kak Kirana',
             role: 'Pemandu Kuliner & Seni Daerah',
             roleStyle: 'merchant',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: `Selain ${reg.foodName}, masyarakat daerah kami gemar bermain ${reg.instrumentName} bersama-sama!`,
             story: 'Kamu bisa mengganti pilihan daerah (Jawa, Sunda, Bali, Minang, Toraja, Papua) di menu atas untuk melihat kampung adat yang berbeda!',
             trivia: {
@@ -1610,9 +1734,9 @@ export function getGrade1WorldTheme(
             name: 'Kak Raka',
             role: 'Pemandu Huruf & Kata',
             roleStyle: 'teacher',
-            x: -10.5,
-            z: 6.2,
-            facingY: 0.35,
+            x: -108.5,
+            z: 3.8,
+            facingY: -1.1,
             greeting: 'Halo petualang Kelas 1! Di Desa Huruf dan Cerita, temukan balok suku kata BO-LA dan kartu A-I-U-E-O!',
             story: 'Bawa balok kata ke meja Rumah Huruf atau kunjungi Perpustakaan untuk merangkai kata.',
             trivia: {
@@ -1634,9 +1758,9 @@ export function getGrade1WorldTheme(
             name: 'Bu Tari',
             role: 'Pustakawan Desa',
             roleStyle: 'librarian',
-            x: 18.2,
-            z: -1.6,
-            facingY: -1.4,
+            x: 28.5,
+            z: 3.4,
+            facingY: -1.3,
             greeting: 'Wah, kamu hebat sudah menyeberangi jembatan! Jangan lupa membaca cerita pendek setiap hari ya.',
             story: 'Gunakan Papan Rangkai Kata untuk menggabungkan dua suku kata menjadi kata bermakna!',
             trivia: {

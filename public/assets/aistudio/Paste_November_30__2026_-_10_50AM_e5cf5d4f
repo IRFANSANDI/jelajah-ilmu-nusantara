@@ -1,0 +1,1424 @@
+INSTRUKSI PENGEMBANGAN GAME BASED LEARNING – VERSI PERBAIKAN MENYELURUH
+
+Baca seluruh instruksi ini sebelum mengubah kode. Saya ingin kamu bekerja sebagai pengembang game, bukan sekadar pembuat desain antarmuka.
+
+Jangan mengganti proyek lama dengan contoh game sederhana. Periksa kode yang sudah ada, pertahankan fitur yang berfungsi, dan implementasikan seluruh perbaikan ke dalam proyek yang sedang dikerjakan.
+
+1. BENTUK GAME DAN PENGALAMAN PEMAIN
+
+Buat game petualangan edukasi 3D untuk anak SD kelas 1 sampai kelas 6.
+
+Pemain mengendalikan satu karakter utama yang bisa:
+
+- Berjalan dan berlari di sebuah pulau.
+- Menjelajahi bangunan.
+- Berbicara dengan guru dan NPC.
+- Memasuki ruang kelas.
+- Mengikuti pembelajaran.
+- Mengambil dan menggunakan benda.
+- Menyelesaikan misi.
+- Bermain di taman bermain.
+- Mengumpulkan bintang dan penghargaan.
+- Membuka bab berikutnya setelah menyelesaikan persyaratan.
+
+Game harus mempunyai kamera third-person, yaitu kamera berada di belakang atau sedikit di atas karakter dan mengikuti pergerakan karakter.
+
+Karakter dan dunia permainan harus terlihat sebagai lingkungan 3D yang saling terhubung, bukan halaman website yang hanya berisi kumpulan kartu.
+
+2. TAMPILAN MENU UTAMA
+
+Buat tampilan awal dengan susunan berikut.
+
+Bagian atas:
+
+- Logo atau judul GAME BASED LEARNING.
+- Tombol Profil.
+- Tombol Pengaturan.
+- Tombol Bantuan.
+
+Bagian tengah:
+
+- Ilustrasi dunia petualangan.
+- Tombol MULAI BERMAIN.
+- Tombol LANJUTKAN PERMAINAN.
+
+Bagian bawah:
+
+- Informasi progres pemain.
+- Jumlah bintang.
+- Keterangan kelas yang sedang dimainkan.
+
+Ketika pemain menekan MULAI BERMAIN:
+
+1. Tampilkan pemilihan karakter jika belum memilih karakter.
+2. Tampilkan enam pilihan kelas.
+3. Pemain memilih kelas.
+4. Tampilkan pulau sesuai kelas.
+5. Pemain memulai petualangan dari gerbang masuk pulau.
+
+Ketika menekan LANJUTKAN PERMAINAN:
+
+- Kembalikan pemain ke kelas terakhir.
+- Kembalikan karakter ke lokasi terakhir yang aman.
+- Pertahankan skor, bintang, bab yang sudah terbuka, dan misi yang telah selesai.
+
+Jangan menampilkan pilihan kelas berulang-ulang di halaman permainan. Pemilihan kelas cukup dilakukan melalui menu pemilihan kelas atau menu ganti kelas.
+
+3. SISTEM TOMBOL DAN KONTROL KARAKTER
+
+Kontrol HP:
+
+Gunakan susunan tombol berikut.
+
+Sisi kiri layar:
+
+- Joystick virtual untuk bergerak ke depan, belakang, kiri, dan kanan.
+- Tombol lari di dekat joystick.
+
+Sisi kanan layar:
+
+- Tombol LOMPAT.
+- Tombol INTERAKSI.
+- Tombol AKSI.
+- Tombol DUDUK jika berada di dekat kursi.
+- Tombol TAS untuk membuka inventaris.
+- Tombol PETA.
+- Tombol MISI.
+
+Tombol interaksi harus berubah sesuai objek yang didekati.
+
+Contoh:
+
+- Dekat pintu: MASUK.
+- Dekat guru: BICARA.
+- Dekat ayunan: NAIK AYUNAN.
+- Ketika duduk di ayunan: AYUNKAN dan TURUN.
+- Dekat buku: BACA.
+- Dekat tanaman: SIRAM.
+- Dekat kotak benda: AMBIL.
+- Dekat meja: DUDUK.
+- Dekat NPC: BICARA.
+- Dekat gerbang bab: MASUK BAB.
+
+Jangan menampilkan seluruh tombol sekaligus. Tampilkan tombol sesuai kondisi karakter.
+
+Kontrol komputer:
+
+- W, A, S, D: bergerak.
+- Shift: berlari.
+- Space: melompat.
+- E: interaksi.
+- I: inventaris.
+- M: peta.
+- J: daftar misi.
+- Esc: jeda.
+
+Pastikan kontrol tidak menghalangi pandangan pemain.
+
+4. DESAIN KARAKTER UTAMA
+
+Karakter harus mempunyai bentuk tubuh manusia yang proporsional dan cocok untuk game anak-anak.
+
+Detail karakter:
+
+- Kepala dan wajah terlihat jelas.
+- Mata, hidung, dan mulut.
+- Badan, tangan, dan kaki.
+- Pakaian anak sekolah atau pakaian petualangan.
+- Sepatu.
+- Rambut.
+- Animasi tubuh yang alami.
+
+Sediakan beberapa pilihan karakter anak laki-laki dan perempuan dengan pilihan pakaian yang sopan dan beragam.
+
+Animasi yang wajib tersedia:
+
+1. Idle: berdiri diam dengan gerakan tubuh ringan.
+2. Walk: berjalan dengan ayunan tangan dan kaki.
+3. Run: berlari dengan kecepatan lebih tinggi.
+4. Jump: melompat dan mendarat.
+5. Sit: duduk di kursi.
+6. Talk: berbicara dengan NPC.
+7. Pick up: mengambil benda.
+8. Carry: membawa benda.
+9. Climb: memanjat.
+10. Slide: meluncur.
+11. Swim: berenang jika ada area air yang dapat dimasuki.
+12. Ride: menaiki permainan.
+13. Celebrate: merayakan keberhasilan.
+14. Fail: menunjukkan reaksi ketika gagal.
+
+Jangan hanya mengganti posisi gambar karakter untuk menghasilkan animasi. Gunakan animasi skeletal jika tersedia. Jika belum tersedia, gunakan sistem animasi alternatif yang tetap terlihat alami.
+
+Karakter tidak boleh:
+
+- Menembus objek.
+- Berjalan di udara.
+- Melayang saat duduk.
+- Menembus dinding.
+- Terjebak dalam bangunan.
+- Berjalan menembus air.
+- Tiba-tiba berpindah tempat tanpa mekanisme.
+
+Gunakan collision, gravity, ground detection, dan interaction detection.
+
+5. TATA LETAK HUD SAAT BERMAIN
+
+Saat permainan berlangsung, jangan memenuhi layar dengan tulisan.
+
+Bagian atas kiri:
+
+- Nama kelas.
+- Nomor bab.
+- Nama lokasi.
+
+Bagian atas kanan:
+
+- Jumlah bintang.
+- Skor.
+- Progres misi.
+
+Bagian bawah:
+
+- Joystick dan tombol aksi.
+
+Sisi layar:
+
+- Ikon peta.
+- Ikon misi.
+- Ikon tas.
+- Ikon jeda.
+
+Jika pemain mendekati guru atau NPC, tampilkan ikon interaksi dengan keterangan singkat.
+
+Gunakan panel dialog kecil di bagian bawah layar. Jangan menutup seluruh peta dengan dialog panjang.
+
+6. BENTUK PULAU DAN JALAN UTAMA
+
+Setiap kelas memiliki satu pulau besar yang terhubung secara fisik.
+
+Jangan membuat bangunan terpisah dalam bentuk menu yang tidak bisa dikunjungi.
+
+Buat susunan sebagai berikut:
+
+GERBANG MASUK
+↓
+ALUN-ALUN PULAU
+↓
+BANGUNAN PEMBELAJARAN
+↓
+AREA PRAKTIK
+↓
+AREA PETUALANGAN
+↓
+TAMAN BERMAIN
+↓
+AREA UJIAN AKHIR
+
+Jalan utama harus terlihat jelas dan menghubungkan setiap bangunan.
+
+Tambahkan jalan kecil menuju:
+
+- Rumah atau bangunan pendukung.
+- Kebun.
+- Sungai.
+- Area alam.
+- Lokasi misi.
+- Taman bermain.
+
+Pemain harus dapat berjalan dari satu lokasi ke lokasi lain tanpa harus kembali ke menu utama.
+
+Buat batas pulau menggunakan pantai, tebing, air, pagar alam, atau pembatas lingkungan yang sesuai.
+
+Jika pemain mencoba keluar dari area permainan, karakter harus tertahan oleh batas lingkungan.
+
+Jangan membuat karakter bisa berjalan di atas air atau jatuh keluar pulau.
+
+7. RANCANGAN DETAIL ENAM PULAU
+
+PULAU 1 – DUNIA CERIA ANAK PINTAR
+
+Desain: pulau kecil yang luas untuk eksplorasi anak pemula. Warna cerah, rumput hijau, pepohonan, bunga, jalan batu, dan bangunan berukuran ramah anak.
+
+Urutan lokasi:
+
+1. Gerbang Pelangi.
+2. Alun-Alun Ceria.
+3. Sekolah Mini.
+4. Taman Huruf.
+5. Dunia Balok dan Angka.
+6. Kebun Hewan.
+7. Rumah Ibadah dan Lingkungan Toleransi.
+8. Taman Seni.
+9. Taman Bermain Ceria.
+10. Gerbang Ujian Kelas 1.
+
+Isi lokasi:
+
+Sekolah Mini
+
+- Meja guru.
+- Papan tulis.
+- Meja siswa.
+- Kursi.
+- Rak buku.
+- Papan gambar.
+- Alat peraga angka dan huruf.
+- Jendela.
+- Pintu masuk.
+
+Taman Huruf
+
+- Huruf A sampai Z berbentuk objek 3D.
+- Huruf dapat disentuh dan dipelajari.
+- Setiap huruf memiliki contoh benda.
+- Pemain dapat menyusun huruf menjadi kata.
+
+Dunia Balok dan Angka
+
+- Balok angka.
+- Balok geometri.
+- Objek untuk dihitung.
+- Meja penyusunan bentuk.
+- Permainan penjumlahan.
+
+Kebun Hewan
+
+- Ayam.
+- Kucing.
+- Kelinci.
+- Kupu-kupu.
+- Ikan.
+- Tanaman dan pepohonan.
+
+Pemain dapat mengenal nama, suara, makanan, dan lingkungan hewan.
+
+Rumah Ibadah dan Lingkungan Toleransi
+
+- Area pengenalan tempat ibadah sesuai agama yang dipilih dalam materi.
+- Materi tentang menghormati perbedaan.
+- Jangan menganggap seluruh siswa menganut agama yang sama.
+
+Taman Seni
+
+- Tempat menggambar.
+- Tempat mengenal warna.
+- Tempat menyusun bentuk.
+- Tempat membuat karya sederhana.
+
+PULAU 2 – DESA PETUALANGAN CERIA
+
+Desain: desa yang hidup dengan rumah warga, pasar, persawahan, sungai, jembatan, dan kebun.
+
+Urutan lokasi:
+
+1. Gerbang Desa.
+2. Alun-Alun Desa.
+3. Sekolah Desa.
+4. Pasar Tradisional.
+5. Sawah dan Kebun.
+6. Sungai dan Jembatan.
+7. Balai Desa.
+8. Sanggar Seni.
+9. Taman Bermain Desa.
+10. Gerbang Ujian Kelas 2.
+
+Isi pasar:
+
+- Kios buah.
+- Kios sayuran.
+- Pedagang.
+- Keranjang belanja.
+- Uang permainan.
+- Timbangan.
+
+Pemain melakukan transaksi sederhana untuk belajar berhitung.
+
+Isi sawah:
+
+- Petak sawah.
+- Tanaman padi.
+- Saluran air.
+- Petani.
+- Alat pertanian.
+- Kebun sayur.
+
+Pemain menanam, menyiram, dan menghitung hasil panen.
+
+Isi sungai:
+
+- Jembatan kayu.
+- Ikan.
+- Batu.
+- Tanaman air.
+- Area pengamatan lingkungan.
+
+Pemain belajar tentang kebersihan sungai dan makhluk hidup.
+
+Isi balai desa:
+
+- Ruang pertemuan.
+- Meja musyawarah.
+- Kursi warga.
+- Papan pengumuman.
+
+Pemain belajar aturan, kerja sama, dan musyawarah.
+
+PULAU 3 – HUTAN MISTERI
+
+Desain: hutan 3D dengan pepohonan tinggi, jalan tanah, sungai, air terjun, gua, dan jembatan kayu.
+
+Urutan lokasi:
+
+1. Gerbang Penjelajah.
+2. Pos Peneliti.
+3. Sekolah Hutan.
+4. Kebun Penelitian.
+5. Sungai dan Air Terjun.
+6. Gua Misteri.
+7. Laboratorium Alam.
+8. Perpustakaan Hutan.
+9. Taman Ketangkasan.
+10. Gerbang Ujian Kelas 3.
+
+Isi gua:
+
+- Batuan.
+- Kristal.
+- Petunjuk tersembunyi.
+- Teka-teki.
+- Area pengamatan.
+
+Isi laboratorium:
+
+- Meja eksperimen.
+- Mikroskop.
+- Tabung percobaan.
+- Bahan pembelajaran.
+- Papan hasil pengamatan.
+
+Isi kebun penelitian:
+
+- Berbagai jenis tumbuhan.
+- Tempat mengamati pertumbuhan.
+- Area mengenal bagian tumbuhan.
+- Area rantai makanan.
+
+PULAU 4 – PULAU TEKA-TEKI DAN PENEMUAN
+
+Desain: pulau dengan pantai, pegunungan, museum, pelabuhan, dan pusat penemuan.
+
+Urutan lokasi:
+
+1. Gerbang Penemuan.
+2. Kota Penjelajah.
+3. Sekolah Penemuan.
+4. Museum Sejarah.
+5. Pelabuhan.
+6. Pantai Penelitian.
+7. Pusat Teknologi.
+8. Desa Budaya.
+9. Arena Ekspedisi.
+10. Gerbang Ujian Kelas 4.
+
+Isi museum:
+
+- Pameran sejarah.
+- Peta Indonesia.
+- Peninggalan budaya.
+- Papan informasi.
+- Ruang interaksi.
+
+Isi pelabuhan:
+
+- Kapal.
+- Dermaga.
+- Peti barang.
+- Area pengukuran.
+- Aktivitas menghitung dan mengelompokkan benda.
+
+Isi pusat teknologi:
+
+- Mesin sederhana.
+- Alat pengukuran.
+- Rangkaian energi sederhana.
+- Area percobaan gaya.
+
+PULAU 5 – LABORATORIUM ILMUWAN MUDA
+
+Desain: pulau modern dengan gedung penelitian, observatorium, kebun eksperimen, pusat teknologi, dan kawasan konservasi.
+
+Urutan lokasi:
+
+1. Gerbang Ilmuwan.
+2. Alun-Alun Teknologi.
+3. Sekolah Ilmuwan.
+4. Laboratorium Sains.
+5. Pusat Energi.
+6. Observatorium.
+7. Kebun Percobaan.
+8. Kawasan Konservasi.
+9. Arena Inovasi.
+10. Gerbang Ujian Kelas 5.
+
+Isi laboratorium:
+
+- Mikroskop.
+- Meja penelitian.
+- Alat pengamatan.
+- Model organ tubuh.
+- Peralatan eksperimen yang aman.
+
+Isi pusat energi:
+
+- Model turbin.
+- Panel surya sebagai alat peraga.
+- Model aliran energi.
+- Papan pengamatan.
+
+Isi observatorium:
+
+- Teleskop.
+- Model tata surya.
+- Peta benda langit.
+- Simulasi pergerakan planet.
+
+Isi kawasan konservasi:
+
+- Pepohonan.
+- Hewan.
+- Habitat.
+- Rantai makanan.
+- Area pelestarian.
+
+PULAU 6 – KERAJAAN PENJAGA ILMU
+
+Desain: pulau kerajaan yang megah dengan kastel, menara, perpustakaan besar, laboratorium, dan arena tantangan.
+
+Urutan lokasi:
+
+1. Gerbang Kerajaan.
+2. Alun-Alun Kerajaan.
+3. Sekolah Pengetahuan.
+4. Perpustakaan Kerajaan.
+5. Balai Strategi.
+6. Museum Sejarah.
+7. Laboratorium Kerajaan.
+8. Taman Lingkungan.
+9. Arena Tantangan Juara.
+10. Gerbang Kelulusan.
+
+Isi perpustakaan:
+
+- Rak buku.
+- Meja baca.
+- Peta pengetahuan.
+- Materi bacaan.
+- Area pencarian informasi.
+
+Isi balai strategi:
+
+- Meja diskusi.
+- Papan strategi.
+- Peta.
+- Teka-teki.
+- Misi pengambilan keputusan.
+
+Isi laboratorium:
+
+- Alat eksperimen.
+- Model tata surya.
+- Model organ tubuh.
+- Papan data.
+- Area analisis.
+
+Isi arena kelulusan:
+
+- Tantangan matematika.
+- Tantangan bahasa.
+- Tantangan IPAS.
+- Tantangan Pancasila.
+- Tantangan logika.
+- Ujian akhir gabungan.
+
+---
+
+8. RANCANGAN DETAIL RUANG KELAS
+
+Semua ruang kelas harus memiliki ukuran dan tata letak yang jelas.
+
+Jangan memenuhi ruangan dengan tulisan atau panel informasi.
+
+Ukuran dan posisi harus disesuaikan dengan kamera dan skala karakter.
+
+Susunan ruang kelas:
+
+- Pintu masuk di belakang.
+- Papan tulis di dinding depan.
+- Meja guru di depan.
+- Meja siswa tersusun tiga atau empat baris.
+- Maksimal tiga sampai empat meja per baris sesuai ukuran ruangan.
+- Rak buku di sisi ruangan.
+- Jendela di sisi kiri dan kanan.
+- Lemari alat peraga di bagian belakang.
+- Peta atau dekorasi pembelajaran di dinding.
+- Ruang berjalan di antara meja.
+
+Ketika pemain masuk:
+
+1. Karakter berjalan masuk.
+2. Kamera mengikuti karakter.
+3. Guru menyapa.
+4. Guru mengarahkan pemain ke tempat duduk.
+5. Pemain dapat duduk.
+6. Guru memulai materi.
+7. Pemain melihat demonstrasi.
+8. Pemain mengikuti latihan.
+9. Setelah selesai, guru memberikan penghargaan.
+
+Buat ruang kelas berbeda sesuai tema kelas.
+
+Kelas 1: ruang cerah dengan huruf, angka, dan gambar sederhana.
+
+Kelas 2: ruang kelas desa dengan peta lingkungan, gambar tumbuhan, dan alat hitung.
+
+Kelas 3: ruang peneliti dengan peta hutan, model tumbuhan, dan alat pengamatan.
+
+Kelas 4: ruang penemuan dengan peta Indonesia, gambar budaya, dan alat ukur.
+
+Kelas 5: ruang ilmuwan dengan model organ, energi, dan alat percobaan.
+
+Kelas 6: ruang pengetahuan dengan perpustakaan kecil, papan strategi, peta, dan alat analisis.
+
+---
+
+9. TAMAN BERMAIN KELAS 1
+
+Nama: TAMAN BERMAIN CERIA.
+
+Lokasi: di sisi jalan utama pulau kelas 1, terhubung dengan alun-alun.
+
+Bentuk taman:
+
+- Pagar rendah.
+- Rumput.
+- Pepohonan.
+- Bunga.
+- Bangku.
+- Jalan setapak.
+- Area pasir.
+- Area permainan.
+
+Isi permainan:
+
+1. Ayunan.
+2. Jungkat-jungkit.
+3. Perosotan.
+4. Komidi putar.
+5. Terowongan.
+6. Kotak pasir.
+7. Kolam bola.
+8. Area balok.
+
+Implementasi ayunan
+
+Buat ayunan sebagai objek 3D dengan:
+
+- Dua tiang penyangga.
+- Palang atas.
+- Dua tali atau rantai.
+- Kursi ayunan.
+- Area aman untuk pemain.
+
+Mekanisme:
+
+1. Pemain mendekati ayunan.
+2. Tombol NAIK AYUNAN muncul.
+3. Pemain menekan tombol.
+4. Karakter berpindah ke posisi duduk.
+5. Animasi duduk aktif.
+6. Kamera menyesuaikan sudut.
+7. Tombol AYUNKAN dan TURUN muncul.
+8. Tombol AYUNKAN membuat ayunan bergerak maju dan mundur.
+9. Gerakan melambat ketika tombol dilepas.
+10. Tombol TURUN mengembalikan karakter ke tanah.
+
+Jangan membuat karakter hanya berdiri di depan ayunan.
+
+Implementasi jungkat-jungkit
+
+Buat:
+
+- Papan panjang.
+- Titik tumpu di tengah.
+- Dua tempat duduk.
+- Pegangan di kedua ujung.
+
+Mekanisme:
+
+- Pemain dapat duduk di salah satu ujung.
+- NPC atau karakter kedua dapat duduk di ujung lainnya.
+- Ketika satu sisi bergerak turun, sisi lain bergerak naik.
+- Posisi tubuh karakter mengikuti papan.
+- Pemain dapat turun kembali.
+
+Implementasi perosotan
+
+Buat:
+
+- Tangga.
+- Pegangan.
+- Platform atas.
+- Lintasan melengkung.
+- Area pendaratan.
+
+Mekanisme:
+
+- Pemain naik melalui tangga.
+- Duduk di bagian atas.
+- Memulai gerakan meluncur.
+- Karakter mengikuti lintasan.
+- Karakter mendarat di area bawah.
+- Pemain dapat mengulang permainan.
+
+Semua mekanisme ini harus mempunyai animasi dan collision yang benar.
+
+10. TAMAN BERMAIN KELAS 2
+
+Nama: TAMAN PETUALANGAN DESA.
+
+Bangun taman dengan:
+
+- Rumah pohon.
+- Jembatan tali.
+- Perosotan spiral.
+- Ayunan.
+- Jungkat-jungkit.
+- Terowongan.
+- Batu loncatan.
+- Arena lempar bola.
+- Jalur keseimbangan.
+
+Permainan:
+
+- Menyeberangi jembatan.
+- Memanjat rumah pohon.
+- Mengumpulkan buah.
+- Memilih buah baik dan busuk.
+- Menghitung hasil panen.
+- Mengelompokkan warna dan bentuk.
+
+Setiap permainan harus dapat dimulai, dimainkan, dan diselesaikan.
+
+11. TAMAN BERMAIN KELAS 3
+
+Nama: HUTAN KETANGKASAN.
+
+Bangun:
+
+- Jembatan gantung.
+- Dinding panjat.
+- Terowongan kayu.
+- Jalur batu.
+- Panjat tali.
+- Labirin hutan.
+- Arena mencari benda.
+
+Permainan:
+
+- Melompat dari batu ke batu.
+- Menyeberangi jembatan.
+- Memanjat tali.
+- Menghindari rintangan.
+- Mencari objek tersembunyi.
+- Mengumpulkan benda sesuai jumlah.
+
+Tambahkan sistem waktu, skor, dan percobaan ulang.
+
+12. TAMAN BERMAIN KELAS 4
+
+Nama: ARENA EKSPEDISI.
+
+Bangun:
+
+- Menara pengamatan.
+- Dinding panjat.
+- Jembatan tali.
+- Labirin.
+- Pintu mekanik.
+- Tuas.
+- Platform bergerak.
+- Arena kerja sama.
+
+Permainan:
+
+- Mengaktifkan tuas.
+- Menyusun jalur.
+- Membuka pintu.
+- Menyelesaikan labirin.
+- Mengumpulkan petunjuk.
+- Bekerja sama dengan NPC.
+
+13. TAMAN BERMAIN KELAS 5
+
+Nama: ARENA STRATEGI DAN INOVASI.
+
+Bangun:
+
+- Arena robot.
+- Jalur mekanik.
+- Labirin logika.
+- Arena target bola.
+- Papan teka-teki.
+- Arena keseimbangan.
+- Mesin sederhana.
+- Ruang tantangan.
+
+Permainan:
+
+- Mengatur urutan gerakan robot.
+- Menyusun pola.
+- Mengoperasikan mekanisme.
+- Memecahkan masalah.
+- Mengatur strategi.
+- Menyelesaikan tantangan berbatas waktu.
+
+14. TAMAN BERMAIN KELAS 6
+
+Nama: ARENA TANTANGAN JUARA.
+
+Bangun:
+
+- Arena parkour.
+- Dinding panjat tinggi.
+- Jembatan keseimbangan.
+- Labirin besar.
+- Menara tantangan.
+- Arena strategi.
+- Rintangan berurutan.
+- Ruang teka-teki akhir.
+
+Permainan:
+
+- Parkour.
+- Memecahkan teka-teki.
+- Mengatur strategi.
+- Menyelesaikan misi tim.
+- Mengumpulkan objek.
+- Menyelesaikan tantangan final.
+
+Jangan membuat taman kelas 2 sampai kelas 6 sebagai salinan taman kelas 1 dengan warna berbeda.
+
+---
+
+15. SISTEM MATERI, BAB, DAN AKTIVITAS
+
+Setiap kelas memiliki enam bab. Setiap bab wajib memiliki:
+
+- Judul.
+- Lokasi.
+- Tujuan belajar.
+- Materi.
+- Guru atau NPC.
+- Aktivitas langsung.
+- Misi.
+- Latihan.
+- Evaluasi.
+- Penghargaan.
+
+Berikut pembagian implementasinya.
+
+KELAS 1 – DUNIA CERIA ANAK PINTAR
+
+Bab 1: Petualangan Huruf dan Kata
+
+- Lokasi: Taman Huruf.
+- Materi: huruf A–Z, vokal, konsonan, suku kata, kata sederhana.
+- Misi: mencari huruf yang hilang.
+- Aktivitas: menyusun huruf menjadi kata.
+- Evaluasi: mengenali huruf dan membaca kata.
+
+Bab 2: Dunia Angka dan Bentuk
+
+- Lokasi: Dunia Balok.
+- Materi: angka 1–20, menghitung, membandingkan, penjumlahan, pengurangan, bentuk geometri.
+- Misi: mengumpulkan benda sesuai angka.
+- Aktivitas: menyusun balok.
+- Evaluasi: menghitung objek dan menyelesaikan soal sederhana.
+
+Bab 3: Aku dan Lingkunganku
+
+- Lokasi: Kebun Hewan.
+- Materi: anggota tubuh, keluarga, hewan, tumbuhan, kebersihan.
+- Misi: memberi makan hewan dan merawat tanaman.
+- Aktivitas: mencocokkan bagian tubuh dan fungsi.
+- Evaluasi: mengenali lingkungan dan makhluk hidup.
+
+Bab 4: Hidup Rukun dan Berperilaku Baik
+
+- Lokasi: Balai Ceria.
+- Materi: Pancasila, simbol sila, hak, kewajiban, saling menghormati.
+- Misi: membantu teman dan warga.
+- Aktivitas: menyusun simbol Pancasila.
+- Evaluasi: memilih perilaku yang sesuai nilai Pancasila.
+
+Bab 5: Seni, Gerak, dan Kreativitas
+
+- Lokasi: Taman Seni dan Lapangan.
+- Materi: warna, garis, bentuk, bunyi, irama, gerak.
+- Misi: membuat karya.
+- Aktivitas: mewarnai, menyusun bentuk, mengikuti irama.
+- Evaluasi: mengenali warna, pola, dan gerakan.
+
+Bab 6: Petualangan Besar Kelas 1
+
+- Lokasi: Gerbang Ujian.
+- Materi: gabungan seluruh bab.
+- Misi: menyelesaikan lima tantangan.
+- Aktivitas: berburu petunjuk.
+- Evaluasi: ujian gabungan membaca, matematika, lingkungan, dan perilaku.
+
+KELAS 2 – DESA PETUALANGAN CERIA
+
+Bab 1: Petualangan Membaca
+
+- Lokasi: Perpustakaan Desa.
+- Materi: kalimat, cerita pendek, tokoh, tempat, urutan peristiwa.
+- Misi: menyusun cerita yang teracak.
+- Evaluasi: memahami isi bacaan.
+
+Bab 2: Matematika di Desa
+
+- Lokasi: Pasar.
+- Materi: bilangan, penjumlahan, pengurangan, perkalian, pembagian sederhana, panjang, waktu, uang.
+- Misi: membantu pedagang menghitung transaksi.
+- Evaluasi: menyelesaikan persoalan belanja.
+
+Bab 3: Mengenal Alam dan Kehidupan
+
+- Lokasi: Sawah dan Kebun.
+- Materi: tumbuhan, hewan, kebutuhan makhluk hidup, lingkungan.
+- Misi: menanam dan merawat tanaman.
+- Evaluasi: mengenali bagian tumbuhan dan kebutuhan makhluk hidup.
+
+Bab 4: Aku Warga yang Baik
+
+- Lokasi: Balai Desa.
+- Materi: aturan, hak, kewajiban, Pancasila, kerja sama.
+- Misi: menyelesaikan masalah warga.
+- Evaluasi: memilih tindakan yang bertanggung jawab.
+
+Bab 5: Kreativitas dan Kesehatan
+
+- Lokasi: Sanggar Seni dan Lapangan.
+- Materi: seni, irama, gerak, kebersihan, makanan sehat.
+- Misi: mengikuti kegiatan olahraga dan membuat karya.
+- Evaluasi: mengenali kebiasaan sehat.
+
+Bab 6: Misi Penyelamatan Desa
+
+- Lokasi: Seluruh desa.
+- Materi: gabungan bab 1–5.
+- Misi: membantu warga menyelesaikan lima masalah.
+- Evaluasi: ujian gabungan.
+
+KELAS 3 – HUTAN MISTERI
+
+Bab 1: Penjelajah Bahasa
+
+- Lokasi: Perpustakaan Hutan.
+- Materi: teks informasi, ide pokok, paragraf, kalimat utama.
+- Misi: mencari petunjuk dari bacaan.
+- Evaluasi: memahami teks.
+
+Bab 2: Matematika Penjelajah
+
+- Lokasi: Pos Peneliti.
+- Materi: perkalian, pembagian, pecahan sederhana, panjang, berat, waktu.
+- Misi: menghitung persediaan penjelajah.
+- Evaluasi: pemecahan masalah.
+
+Bab 3: Peneliti Alam
+
+- Lokasi: Laboratorium dan Kebun.
+- Materi: makhluk hidup, tumbuhan, daur hidup, wujud benda, energi.
+- Misi: melakukan pengamatan dan eksperimen.
+- Evaluasi: menjawab berdasarkan hasil pengamatan.
+
+Bab 4: Penjaga Nilai Pancasila
+
+- Lokasi: Pos Penjelajah.
+- Materi: Pancasila, hak, kewajiban, keberagaman, musyawarah.
+- Misi: membantu kelompok penjelajah.
+- Evaluasi: menentukan keputusan yang tepat.
+
+Bab 5: Tubuh Sehat dan Kreatif
+
+- Lokasi: Lapangan Hutan.
+- Materi: gerak, kebugaran, kesehatan, seni, musik.
+- Misi: melewati rintangan dan membuat karya.
+- Evaluasi: tantangan praktik.
+
+Bab 6: Rahasia Hutan Misteri
+
+- Lokasi: Gua Misteri.
+- Materi: gabungan seluruh bab.
+- Misi: memecahkan teka-teki dan membuka gerbang.
+- Evaluasi: ujian gabungan.
+
+KELAS 4 – PULAU TEKA-TEKI DAN PENEMUAN
+
+Bab 1: Bahasa dan Pengetahuan
+
+- Lokasi: Perpustakaan.
+- Materi: ide pokok, narasi, informasi, laporan, pengamatan.
+- Misi: membuat laporan penemuan.
+- Evaluasi: memahami dan menyampaikan informasi.
+
+Bab 2: Matematika Penemuan
+
+- Lokasi: Pusat Pengukuran.
+- Materi: bilangan, operasi hitung, pecahan, pengukuran, keliling, luas.
+- Misi: menghitung ukuran area pulau.
+- Evaluasi: menyelesaikan persoalan matematika.
+
+Bab 3: Penjelajah IPAS
+
+- Lokasi: Pusat Penelitian.
+- Materi: fotosintesis, gaya, energi, perubahan wujud, ekosistem, daur hidup.
+- Misi: eksperimen energi dan pengamatan lingkungan.
+- Evaluasi: soal dan praktik.
+
+Bab 4: Budaya dan Kewarganegaraan
+
+- Lokasi: Museum dan Desa Budaya.
+- Materi: budaya Indonesia, keberagaman, Pancasila, norma, hak dan kewajiban.
+- Misi: menemukan informasi budaya.
+- Evaluasi: menjawab persoalan sosial.
+
+Bab 5: Kreativitas dan Olahraga
+
+- Lokasi: Sanggar dan Lapangan.
+- Materi: seni, musik, gerak berirama, olahraga, kebugaran.
+- Misi: membuat karya dan menyelesaikan tantangan olahraga.
+- Evaluasi: praktik.
+
+Bab 6: Ekspedisi Pulau Penemuan
+
+- Lokasi: Seluruh pulau.
+- Materi: gabungan bab 1–5.
+- Misi: menyelesaikan ekspedisi.
+- Evaluasi: ujian gabungan.
+
+KELAS 5 – LABORATORIUM ILMUWAN MUDA
+
+Bab 1: Bahasa dan Literasi
+
+- Lokasi: Perpustakaan Ilmuwan.
+- Materi: berbagai teks, informasi penting, ringkasan, laporan, presentasi.
+- Misi: menyusun laporan penelitian.
+- Evaluasi: memahami dan menyajikan informasi.
+
+Bab 2: Matematika dan Logika
+
+- Lokasi: Pusat Matematika.
+- Materi: operasi bilangan, pecahan, desimal, persen, perbandingan, luas, volume, data.
+- Misi: menghitung kebutuhan penelitian.
+- Evaluasi: persoalan matematika dan logika.
+
+Bab 3: Eksperimen IPAS
+
+- Lokasi: Laboratorium.
+- Materi: organ tubuh, ekosistem, rantai makanan, energi, siklus air, lingkungan.
+- Misi: melakukan eksperimen dan pengamatan.
+- Evaluasi: memahami proses dan hasil penelitian.
+
+Bab 4: Masyarakat dan Indonesia
+
+- Lokasi: Museum Indonesia.
+- Materi: sejarah, geografis Indonesia, keberagaman, Pancasila, hak, kewajiban.
+- Misi: mengumpulkan informasi tentang Indonesia.
+- Evaluasi: memahami kehidupan masyarakat.
+
+Bab 5: Inovasi, Seni, dan Kesehatan
+
+- Lokasi: Arena Inovasi.
+- Materi: desain, kreativitas, olahraga, kesehatan, kerja sama.
+- Misi: membuat karya atau solusi sederhana.
+- Evaluasi: mempresentasikan hasil.
+
+Bab 6: Proyek Ilmuwan Muda
+
+- Lokasi: Laboratorium Utama.
+- Materi: gabungan seluruh bab.
+- Misi: melakukan proyek, mengumpulkan data, menghitung hasil, dan mempresentasikan.
+- Evaluasi: proyek dan ujian gabungan.
+
+KELAS 6 – KERAJAAN PENJAGA ILMU
+
+Bab 1: Bahasa dan Komunikasi
+
+- Lokasi: Perpustakaan Kerajaan.
+- Materi: analisis teks, gagasan utama, ringkasan, argumen, presentasi.
+- Misi: menyusun laporan dan mempresentasikannya.
+- Evaluasi: memahami teks dan berkomunikasi.
+
+Bab 2: Matematika Tingkat Lanjut SD
+
+- Lokasi: Balai Strategi.
+- Materi: bilangan, pecahan, desimal, persen, perbandingan, skala, bangun ruang, luas, volume, data.
+- Misi: memecahkan persoalan kerajaan.
+- Evaluasi: soal bertahap dan pemecahan masalah.
+
+Bab 3: Ilmu Pengetahuan dan Lingkungan
+
+- Lokasi: Laboratorium Kerajaan.
+- Materi: tubuh manusia, perkembangbiakan, ekosistem, energi, tata surya, bumi, lingkungan.
+- Misi: menyelesaikan masalah lingkungan.
+- Evaluasi: praktik dan soal pengetahuan.
+
+Bab 4: Indonesia dan Kehidupan Bermasyarakat
+
+- Lokasi: Museum Kerajaan.
+- Materi: sejarah bangsa, geografi, keberagaman, Pancasila, demokrasi, musyawarah.
+- Misi: membantu masyarakat kerajaan.
+- Evaluasi: studi kasus sederhana.
+
+Bab 5: Kemandirian dan Kreativitas
+
+- Lokasi: Arena Tantangan.
+- Materi: kesehatan, kebugaran, olahraga, seni, literasi digital, kepemimpinan.
+- Misi: menyelesaikan proyek kelompok.
+- Evaluasi: praktik dan presentasi.
+
+Bab 6: Ujian Besar Penjaga Ilmu
+
+- Lokasi: Kastel Utama.
+- Materi: gabungan seluruh bab.
+- Misi: enam tantangan akhir.
+- Evaluasi: ujian komprehensif kelas 6.
+- Hadiah: sertifikat kelulusan dan penghargaan Penjaga Ilmu.
+
+Catatan: Materi di atas adalah rancangan konten game. Sesuaikan kedalaman, urutan, dan tujuan pembelajaran dengan capaian pembelajaran Kurikulum Merdeka pada fase dan tahun ajaran yang digunakan. Jangan menganggap seluruh topik berlaku sama untuk setiap sekolah.
+
+---
+
+16. SISTEM GURU DAN NPC
+
+Setiap lokasi harus memiliki karakter pendukung yang mempunyai fungsi.
+
+Contoh:
+
+- Guru memberikan materi.
+- Petani memberikan misi kebun.
+- Pedagang memberikan soal transaksi.
+- Peneliti memberikan eksperimen.
+- Penjaga museum memberikan informasi sejarah.
+- Teman bermain memberikan tantangan.
+
+Setiap NPC memiliki:
+
+- Model karakter.
+- Nama.
+- Pekerjaan.
+- Animasi idle.
+- Animasi berbicara.
+- Dialog.
+- Misi.
+- Respons ketika misi selesai.
+
+Dialog tidak boleh hanya muncul sebagai tulisan panjang.
+
+Gunakan ilustrasi, suara jika tersedia, dan animasi untuk menjelaskan materi.
+
+---
+
+17. SISTEM BAB, MISI, DAN PENGHARGAAN
+
+Setiap bab memiliki status:
+
+- Terkunci.
+- Terbuka.
+- Sedang dimainkan.
+- Selesai.
+
+Ketika pemain menyelesaikan bab:
+
+- Tampilkan skor.
+- Tampilkan jumlah jawaban benar.
+- Tampilkan bintang.
+- Tampilkan penghargaan.
+- Buka bab berikutnya sesuai syarat.
+
+Buat indikator progres yang jelas.
+
+Contoh:
+Misi: Mengumpulkan 10 buah apel.
+
+Tampilan:
+
+- Apel terkumpul: 0/10.
+- Apel baik: 0.
+- Apel busuk: 0.
+- Tombol bantuan jika diperlukan.
+
+Ketika pemain mengambil apel:
+
+- Objek apel benar-benar hilang dari tempatnya.
+- Angka progres bertambah.
+- Jika salah mengambil apel, tampilkan umpan balik.
+- Setelah selesai, NPC memberikan penghargaan.
+
+Semua misi harus memiliki kondisi mulai, proses, berhasil, gagal jika relevan, dan selesai.
+
+---
+
+18. SISTEM INVENTARIS
+
+Buat tombol TAS.
+
+Ketika dibuka, tampilkan:
+
+- Benda yang dikumpulkan.
+- Buku materi.
+- Alat misi.
+- Penghargaan.
+- Lencana.
+
+Pemain dapat melihat fungsi benda.
+
+Contoh:
+
+- Bibit untuk menanam.
+- Penyiram untuk menyiram tanaman.
+- Buku untuk membaca.
+- Kunci untuk membuka pintu tertentu.
+- Petunjuk untuk menyelesaikan teka-teki.
+
+Benda yang dibutuhkan dalam misi harus benar-benar terhubung dengan sistem misi.
+
+---
+
+19. SISTEM PETA DAN NAVIGASI
+
+Buat tombol PETA.
+
+Ketika dibuka, tampilkan peta pulau sesuai kelas.
+
+Peta berisi:
+
+- Posisi pemain.
+- Jalan utama.
+- Bangunan.
+- Taman bermain.
+- Area misi.
+- Area bab.
+- Area ujian.
+
+Gunakan penanda:
+
+- Hijau atau tanda centang untuk lokasi selesai.
+- Penanda aktif untuk misi yang tersedia.
+- Gembok untuk area terkunci.
+
+Jangan membuat semua lokasi terbuka jika pemain belum memenuhi syarat.
+
+Tambahkan petunjuk arah sederhana agar anak mengetahui tujuan berikutnya.
+
+---
+
+20. SISTEM KURIKULUM DAN MATA PELAJARAN
+
+Sediakan pembelajaran:
+
+1. Pendidikan Agama dan Budi Pekerti.
+2. Pendidikan Pancasila.
+3. Bahasa Indonesia.
+4. Matematika.
+5. IPAS sesuai fase.
+6. PJOK.
+7. Seni dan Budaya.
+8. Bahasa Inggris sesuai penerapan sekolah.
+9. Muatan lokal sesuai kebutuhan.
+
+Materi harus disesuaikan dengan fase:
+
+- Fase A: kelas 1–2.
+- Fase B: kelas 3–4.
+- Fase C: kelas 5–6.
+
+Buat tujuan belajar, materi, contoh, aktivitas, dan evaluasi untuk setiap topik.
+
+Untuk Pendidikan Agama, sediakan pengaturan materi berdasarkan agama peserta didik. Jangan memaksakan satu materi agama kepada semua pemain.
+
+Jangan membuat klaim bahwa seluruh materi sudah sesuai kurikulum sebelum isi dan tujuan pembelajarannya diperiksa.
+
+---
+
+21. SISTEM PENILAIAN
+
+Buat sistem:
+
+- Skor pembelajaran.
+- Bintang.
+- Penghargaan.
+- Progres bab.
+- Progres kelas.
+- Jumlah misi selesai.
+- Jumlah jawaban benar.
+- Catatan materi yang perlu dipelajari ulang.
+
+Jangan hanya memberikan skor berdasarkan kecepatan.
+
+Utamakan pemahaman dan keberhasilan menyelesaikan kegiatan.
+
+Buat laporan hasil belajar yang dapat dilihat pemain.
+
+---
+
+22. PENYIMPANAN PROGRES
+
+Simpan:
+
+- Karakter pilihan.
+- Kelas terakhir.
+- Posisi terakhir yang aman.
+- Bab yang telah terbuka.
+- Bab yang selesai.
+- Skor.
+- Bintang.
+- Inventaris.
+- Misi.
+- Penghargaan.
+
+Gunakan penyimpanan yang sesuai dengan arsitektur proyek yang sudah ada.
+
+Jangan menghapus data progres pemain saat melakukan perbaikan kode.
+
+---
+
+23. PERBAIKAN TAMPILAN SECARA MENYELURUH
+
+Hilangkan tampilan yang:
+
+- Penuh tulisan.
+- Menumpuk.
+- Terlalu banyak panel.
+- Memiliki tombol tidak beraturan.
+- Menutupi karakter.
+- Menutupi peta.
+- Terlalu dominan warna hijau.
+
+Gunakan:
+
+- Desain bersih.
+- Warna sesuai tema pulau.
+- Ikon yang jelas.
+- Ukuran tulisan yang mudah dibaca.
+- Dialog singkat.
+- Animasi yang halus.
+- Panel yang hanya muncul saat diperlukan.
+
+Jangan mengorbankan area permainan hanya demi menampilkan banyak informasi.
+
+---
+
+24. PENGUJIAN WAJIB
+
+Jangan menyatakan pekerjaan selesai hanya karena tampilan berhasil muncul.
+
+Lakukan pengujian nyata:
+
+Pengujian karakter
+
+- Berjalan ke semua arah.
+- Berlari.
+- Melompat.
+- Duduk.
+- Berinteraksi.
+- Tidak menembus bangunan.
+- Tidak jatuh dari tanah.
+
+Pengujian taman
+
+- Naik ayunan.
+- Mengayunkan.
+- Turun dari ayunan.
+- Naik jungkat-jungkit.
+- Bermain dengan karakter kedua.
+- Naik perosotan.
+- Menyelesaikan permainan lainnya.
+
+Pengujian pembelajaran
+
+- Masuk kelas.
+- Berbicara dengan guru.
+- Menerima materi.
+- Melakukan aktivitas.
+- Menyelesaikan misi.
+- Mengikuti evaluasi.
+- Membuka bab berikutnya.
+
+Pengujian progres
+
+- Menutup game.
+- Membuka kembali.
+- Memastikan progres tersimpan.
+
+Pengujian perangkat
+
+- HP Android.
+- Komputer.
+- Layar kecil.
+- Layar lebar.
+
+Jika ada fitur yang belum berfungsi, perbaiki terlebih dahulu.
+
+---
+
+25. URUTAN IMPLEMENTASI DAN LAPORAN KEMAJUAN
+
+Kerjakan berdasarkan urutan berikut.
+
+Tahap 1: audit kode dan struktur game.
+
+Tahap 2: perbaikan karakter, kamera, kontrol, dan collision.
+
+Tahap 3: pembangunan pulau kelas 1 dan semua bangunannya.
+
+Tahap 4: pembangunan taman bermain kelas 1 sampai benar-benar berfungsi.
+
+Tahap 5: pembangunan pulau dan taman kelas 2–6.
+
+Tahap 6: pembangunan ruang kelas dan isi pembelajaran 36 bab.
+
+Tahap 7: pembangunan NPC, misi, inventaris, dan sistem penghargaan.
+
+Tahap 8: penyempurnaan desain dan responsivitas.
+
+Tahap 9: pengujian keseluruhan.
+
+Setelah setiap tahap, laporkan:
+
+1. Bagian yang sudah dikerjakan.
+2. File kode yang diubah.
+3. Fitur yang sudah berfungsi.
+4. Fitur yang belum selesai.
+5. Hasil pengujian.
+6. Masalah yang masih ditemukan.
+
+Jangan mengatakan semua selesai jika hanya sebagian.
+
+Jika kapasitas satu kali pengerjaan tidak cukup, lanjutkan tahap berikutnya dengan mempertahankan perubahan yang sudah berhasil. Jangan membuat ulang proyek dari awal tanpa persetujuan.
+
+PERINTAH AKHIR
+
+Saya ingin hasil akhir berupa game petualangan edukasi yang benar-benar bisa dimainkan, bukan sekadar prototipe visual.
+
+Setiap kelas memiliki dunia sendiri. Setiap pulau memiliki bangunan dan aktivitas. Setiap bangunan memiliki fungsi. Setiap bab memiliki materi dan misi. Setiap taman memiliki permainan yang berbeda. Setiap tombol mempunyai tindakan yang nyata. Setiap karakter dapat bergerak dan berinteraksi secara alami.
+
+Jangan hanya memberikan jawaban atau rancangan. Kerjakan langsung di proyek yang sudah tersedia.
+
+Mulai dari audit proyek, perbaiki bagian yang sudah ada, dan implementasikan fitur secara bertahap sampai seluruh sistem bekerja.
+
+Jangan menghapus hasil lama yang masih bagus. Jangan mengganti fungsi yang sudah berjalan tanpa alasan. Jangan mengklaim fitur berhasil sebelum diuji.

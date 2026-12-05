@@ -132,38 +132,68 @@ export function GradeUpTransitionModal({
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -18 }}
                 transition={{ duration: 0.2 }}
-                className="space-y-5 text-center"
+                className="space-y-4 text-center"
               >
-                <motion.div
-                  initial={{ scale: 0.7, rotate: -8 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 220, damping: 14 }}
-                  className="w-24 h-24 rounded-3xl mx-auto bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-slate-950 flex items-center justify-center shadow-xl border-4 border-amber-100"
-                >
-                  <GraduationCap className="w-12 h-12" />
-                </motion.div>
+                {/* Official Visual Graduation Certificate Card */}
+                <div className="relative rounded-3xl border-4 border-amber-400 bg-gradient-to-br from-amber-50 via-white to-sky-50 p-5 sm:p-6 shadow-xl overflow-hidden text-center">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-2 rounded-2xl border border-blue-950/15"
+                  />
 
-                <div className="space-y-1.5 max-w-xl mx-auto">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-                    <CheckCircle2 className="w-4 h-4" />
-                    {scorePct !== undefined
-                      ? `Ujian Akhir Lulus dengan Skor ${scorePct}%!`
-                      : `Pencapaian Kelas ${fromGrade} Terpenuhi!`}
-                  </span>
-                  <h3 className="font-display text-2xl font-extrabold text-slate-900">
-                    {isSdGraduation
-                      ? 'Gelar Pahlawan Ilmu Nusantara Diraih!'
-                      : `Lulus dari ${fromWorld.worldName}!`}
-                  </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    {isSdGraduation
-                      ? 'Kamu telah menaklukkan tantangan puncak Sekolah Dasar di Kerajaan Penjaga Ilmu. Semua progres dan hartamu tetap tersimpan.'
-                      : `Perjalanan belajarmu di Kelas ${fromGrade} berhasil diselesaikan. Saatnya berpindah ke dunia baru dengan karakter dan petualangan baru di Kelas ${toGrade}!`}
-                  </p>
+                  <div className="relative space-y-2.5">
+                    <div className="flex items-center justify-center gap-2 text-blue-950">
+                      <Award className="w-6 h-6 text-amber-500 shrink-0" />
+                      <span className="font-display text-xs sm:text-sm font-extrabold uppercase tracking-widest text-blue-950">
+                        GAME BASED LEARNING · Jelajah Ilmu Nusantara
+                      </span>
+                      <Award className="w-6 h-6 text-amber-500 shrink-0" />
+                    </div>
+
+                    <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-blue-950 tracking-tight">
+                      {isSdGraduation
+                        ? 'SERTIFIKAT KELULUSAN SD'
+                        : `SERTIFIKAT KELULUSAN KELAS ${fromGrade}`}
+                    </h3>
+
+                    <p className="text-xs font-bold text-slate-500">
+                      Diberikan dengan bangga kepada:
+                    </p>
+
+                    <p className="font-display text-2xl sm:text-3xl font-extrabold text-orange-600">
+                      {progress.playerName}
+                    </p>
+
+                    <p className="text-xs sm:text-sm text-slate-700 max-w-lg mx-auto leading-relaxed">
+                      {isSdGraduation
+                        ? 'Atas keberhasilannya menyelesaikan perjalanan belajar Kelas 1–6 SD dan meraih gelar Pahlawan Ilmu Nusantara.'
+                        : `Telah menuntaskan tantangan belajar ${fromWorld.worldName} (Kelas ${fromGrade} SD) dan resmi siap melangkah ke Kelas ${toGrade}!`}
+                    </p>
+
+                    <div className="pt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs font-extrabold text-blue-950">
+                      <span className="flex items-center gap-1">
+                        <CheckCircle2 className="w-4 h-4 text-sky-600" />
+                        {scorePct !== undefined ? `Nilai Ujian ${scorePct}%` : `Lulus Kelas ${fromGrade}`}
+                      </span>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span className="font-mono tabular-nums text-violet-700">
+                        Level {levelStatus.level} ({progress.xp} XP)
+                      </span>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
+                      <span className="text-slate-600 font-bold">
+                        {new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date())}
+                      </span>
+                    </div>
+
+                    <div className="pt-3 flex items-center justify-between max-w-md mx-auto text-[11px] font-bold text-slate-500 border-t border-amber-200/80">
+                      <span>Kurikulum Merdeka SD</span>
+                      <span className="text-amber-700 font-extrabold">Disahkan Dewan Guru Nusantara</span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Retained Progress Banner */}
-                <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2.5 text-left">
+                <div className="rounded-2xl bg-blue-950 text-white p-4 space-y-2.5 text-left">
                   <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4" />
                     <span>Seluruh Koin, XP, Skor & Inventaris Tetap Tersimpan!</span>
@@ -174,7 +204,7 @@ export function GradeUpTransitionModal({
                         <Coins className="w-3.5 h-3.5 text-amber-300" />
                         Koin Ilmu
                       </p>
-                      <p className="font-mono text-base font-extrabold text-amber-300">
+                      <p className="font-mono text-base font-extrabold text-amber-300 tabular-nums">
                         {progress.coins}
                       </p>
                     </div>
@@ -183,19 +213,19 @@ export function GradeUpTransitionModal({
                         <Award className="w-3.5 h-3.5 text-sky-300" />
                         XP · Lv.{levelStatus.level}
                       </p>
-                      <p className="font-mono text-base font-extrabold text-sky-300">
+                      <p className="font-mono text-base font-extrabold text-sky-300 tabular-nums">
                         {progress.xp} XP
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/10 p-2.5">
                       <p className="text-[11px] text-slate-300">Skor Total</p>
-                      <p className="font-mono text-base font-extrabold text-white">
+                      <p className="font-mono text-base font-extrabold text-white tabular-nums">
                         {progress.score}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/10 p-2.5">
                       <p className="text-[11px] text-slate-300">Bab & Aksesoris</p>
-                      <p className="font-mono text-base font-extrabold text-emerald-300">
+                      <p className="font-mono text-base font-extrabold text-amber-200 tabular-nums">
                         {progress.completedChapters.length} Bab · {ownedAccessoriesCount} Item
                       </p>
                     </div>
@@ -214,7 +244,7 @@ export function GradeUpTransitionModal({
                 className="space-y-5"
               >
                 {/* Journey Route Graphic */}
-                <div className="rounded-2xl bg-gradient-to-r from-sky-900 via-teal-800 to-emerald-900 text-white p-5 space-y-4">
+                <div className="rounded-2xl bg-gradient-to-r from-blue-900 via-sky-700 to-violet-800 text-white p-5 space-y-4">
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div className="flex-1 text-center sm:text-left bg-white/10 rounded-2xl p-3.5 border border-white/15 w-full">
                       <p className="text-[10px] font-extrabold uppercase text-sky-200">
@@ -357,7 +387,7 @@ export function GradeUpTransitionModal({
               <button
                 type="button"
                 onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 cursor-pointer shadow"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-blue-950 hover:bg-blue-900 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 cursor-pointer shadow"
               >
                 <span>
                   {step === 1
@@ -372,7 +402,7 @@ export function GradeUpTransitionModal({
               <button
                 type="button"
                 onClick={() => onConfirmEnterNewWorld(toGrade)}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 cursor-pointer shadow-lg"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-extrabold flex items-center gap-2 cursor-pointer shadow-lg"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>

@@ -27,8 +27,25 @@ export const ExplorerSprite: React.FC<ExplorerSpriteProps> = ({
       ? 'w-24 h-24'
       : 'w-16 h-16';
 
-  const avatarSrc = avatar === 'bima' ? ASSETS.avatarBima : ASSETS.avatarSari;
-  const avatarAlt = avatar === 'bima' ? 'Karakter Penjelajah Bima' : 'Karakter Penjelajah Sari';
+  const isBoy = avatar === 'bima' || avatar === 'rafi';
+  const avatarSrc = isBoy ? ASSETS.avatarBima : ASSETS.avatarSari;
+  const heroLabel =
+    avatar === 'bima'
+      ? 'Bima'
+      : avatar === 'sari'
+      ? 'Sari'
+      : avatar === 'rafi'
+      ? 'Rafi'
+      : 'Nadia';
+  const avatarAlt = `Karakter Penjelajah ${heroLabel}`;
+  const ringStyle =
+    avatar === 'rafi'
+      ? 'border-violet-300 bg-violet-100'
+      : avatar === 'nadia'
+      ? 'border-sky-300 bg-sky-100'
+      : avatar === 'sari'
+      ? 'border-amber-200 bg-orange-50'
+      : 'border-white bg-amber-50';
 
   return (
     <div className="relative inline-flex flex-col items-center select-none">
@@ -83,13 +100,25 @@ export const ExplorerSprite: React.FC<ExplorerSpriteProps> = ({
         )}
 
         {/* Character Portrait Token */}
-        <div className="relative w-full h-full rounded-full overflow-hidden border-[3px] border-white shadow-lg bg-amber-50">
+        <div className={`relative w-full h-full rounded-full overflow-hidden border-[3px] shadow-lg ${ringStyle}`}>
           <ResilientImage
             src={avatarSrc}
             alt={avatarAlt}
             className="w-full h-full object-cover"
-            fallbackLabel={avatar === 'bima' ? 'Bima' : 'Sari'}
+            fallbackLabel={heroLabel}
           />
+          {avatar === 'nadia' && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-sky-500/80 border-b border-white/60"
+            />
+          )}
+          {avatar === 'rafi' && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-2.5 bg-violet-600/80 border-t border-amber-300/70"
+            />
+          )}
         </div>
 
         {/* Topi Rimba */}

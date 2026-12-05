@@ -1,6 +1,7 @@
 import { getQuestionHints, SubjectChapter } from './curriculum/types';
 import { WorldTheme3D } from './curriculumData';
 import { GradeNumber, SUBJECTS, SubjectId } from './inventoryData';
+import { getRoadCenterZ, getRoadTangentYaw } from './terrain';
 import { NpcDefinition } from './worldData';
 
 export type Chapter3DModelKind =
@@ -56,66 +57,144 @@ interface SlotCoord {
   z: number;
 }
 
-// 4 verified dry, walkable island regions so each chapter explores a distinct zone
-const ZONE_SPAWNS: Array<{
+// Curved adventure road station plazas builder for Grades 2–6
+interface ZoneSpawnDef {
+  spawn: { x: number; z: number; yaw: number };
+  arch: { x: number; z: number; rotY: number };
+  slots: SlotCoord[];
+}
+
+function makeCurvedZone(sx: number, grade: GradeNumber): ZoneSpawnDef {
+  const rz = getRoadCenterZ(sx, grade);
+  const rotY = getRoadTangentYaw(sx, grade);
+  return {
+    spawn: { x: sx, z: rz + 0.8, yaw: Math.PI * 0.5 },
+    arch: { x: sx, z: rz - 3.5, rotY },
+    slots: [
+      { x: sx - 4.5, z: rz + 4.6 },
+      { x: sx + 4.5, z: rz + 4.6 },
+      { x: sx - 5.2, z: rz - 5.5 },
+      { x: sx + 5.2, z: rz - 5.5 },
+      { x: sx, z: rz + 5.8 },
+    ],
+  };
+}
+
+function makePushSlots(xs: readonly number[], grade: GradeNumber): Array<{ x: number; z: number; dx: number; dz: number }> {
+  return xs.map((px) => ({
+    x: px,
+    z: getRoadCenterZ(px, grade) + 4.6,
+    dx: 4.0,
+    dz: 0,
+  }));
+}
+
+const GRADE5_ZONE_SPAWNS: ZoneSpawnDef[] = [-114, -82, -50, -4, 42, 68, 92, 116].map((sx) =>
+  makeCurvedZone(sx, 5)
+);
+const GRADE6_ZONE_SPAWNS: ZoneSpawnDef[] = [-114, -82, -50, -4, 42, 68, 92, 116].map((sx) =>
+  makeCurvedZone(sx, 6)
+);
+const GRADE2_PUSH_SLOTS = makePushSlots([-116, -84, 40], 2);
+const GRADE3_PUSH_SLOTS = makePushSlots([-116, -86, 40], 3);
+const GRADE5_PUSH_SLOTS = makePushSlots([-116, -84, 40], 5);
+const GRADE6_PUSH_SLOTS = makePushSlots([-116, -84, 40], 6);
+
+const GRADE1_ZONE_SPAWNS: Array<{
   spawn: { x: number; z: number; yaw: number };
   arch: { x: number; z: number; rotY: number };
   slots: SlotCoord[];
 }> = [
   {
-    // Zona A: Plaza Depan & Jembatan Barat
-    spawn: { x: -13.5, z: 4.5, yaw: Math.PI * 0.45 },
-    arch: { x: -4.2, z: 4.6, rotY: 0.65 },
+    // 0 -> Kawasan 1: Desa Ceria
+    spawn: { x: -112.0, z: 0.5, yaw: Math.PI * 0.5 },
+    arch: { x: -112.0, z: -3.2, rotY: 0 },
     slots: [
-      { x: -7.2, z: 0.4 },
-      { x: -10.2, z: -9.5 },
-      { x: -23.0, z: -2.2 },
-      { x: 17.2, z: 5.2 },
-      { x: 24.2, z: -9.5 },
+      { x: -116.0, z: 3.4 },
+      { x: -108.0, z: 3.4 },
+      { x: -116.5, z: -5.2 },
+      { x: -107.5, z: -5.2 },
+      { x: -104.0, z: 3.4 },
     ],
   },
   {
-    // Zona B: Lembah Utara & Padang Hijau
-    spawn: { x: -12.0, z: -13.5, yaw: 0.15 },
-    arch: { x: -12.0, z: -8.5, rotY: 0.05 },
+    // 1 -> Kawasan 2: Kebun Ajaib
+    spawn: { x: -76.0, z: 1.0, yaw: Math.PI * 0.5 },
+    arch: { x: -76.0, z: -3.5, rotY: 0 },
     slots: [
-      { x: -10.2, z: -19.5 },
-      { x: -21.5, z: -14.5 },
-      { x: -4.5, z: -22.0 },
-      { x: -23.0, z: -2.2 },
-      { x: -7.2, z: 0.4 },
+      { x: -82.0, z: 5.5 },
+      { x: -70.0, z: 5.5 },
+      { x: -80.5, z: -6.2 },
+      { x: -71.5, z: -6.2 },
+      { x: -76.0, z: 11.5 },
     ],
   },
   {
-    // Zona C: Seberang Jembatan & Taman Timur
-    spawn: { x: 15.8, z: 2.2, yaw: -1.1 },
-    arch: { x: 14.2, z: 1.5, rotY: 1.52 },
+    // 2 -> Kawasan 3: Sekolah Petualang
+    spawn: { x: -40.0, z: 1.0, yaw: Math.PI * 0.5 },
+    arch: { x: -40.0, z: -3.5, rotY: 0 },
     slots: [
-      { x: 17.2, z: 5.2 },
-      { x: 24.2, z: -9.5 },
-      { x: 27.0, z: 6.5 },
-      { x: 22.0, z: -2.0 },
-      { x: -7.2, z: 0.4 },
+      { x: -44.0, z: 5.2 },
+      { x: -36.0, z: 5.2 },
+      { x: -46.0, z: -6.0 },
+      { x: -34.0, z: -6.0 },
+      { x: -40.0, z: 8.2 },
     ],
   },
   {
-    // Zona D: Lereng Bukit Ilmu Timur Laut
-    spawn: { x: 22.2, z: -15.5, yaw: 0.75 },
-    arch: { x: 24.5, z: -12.0, rotY: -0.4 },
+    // 3 -> Kawasan 4: Hutan Misteri
+    spawn: { x: -3.0, z: 1.0, yaw: Math.PI * 0.5 },
+    arch: { x: 0.0, z: -3.5, rotY: 0 },
     slots: [
-      { x: 24.2, z: -9.5 },
-      { x: 28.0, z: -14.5 },
-      { x: 31.0, z: -24.0 },
-      { x: 17.2, z: 5.2 },
-      { x: -10.2, z: -9.5 },
+      { x: -7.0, z: 5.5 },
+      { x: 6.5, z: 5.5 },
+      { x: -6.5, z: -6.5 },
+      { x: 6.5, z: -6.5 },
+      { x: 2.0, z: 8.5 },
+    ],
+  },
+  {
+    // 4 -> Kawasan 5: Pantai dan Laut
+    spawn: { x: 42.0, z: 1.0, yaw: Math.PI * 0.5 },
+    arch: { x: 42.0, z: -3.5, rotY: 0 },
+    slots: [
+      { x: 35.0, z: 4.5 },
+      { x: 49.0, z: 4.5 },
+      { x: 36.0, z: -6.5 },
+      { x: 48.0, z: -6.5 },
+      { x: 43.0, z: 12.0 },
+    ],
+  },
+  {
+    // 5 -> Kawasan 6: Pasar Sahabat
+    spawn: { x: 78.0, z: 1.0, yaw: Math.PI * 0.5 },
+    arch: { x: 78.0, z: -3.5, rotY: 0 },
+    slots: [
+      { x: 72.0, z: 5.5 },
+      { x: 84.0, z: 5.5 },
+      { x: 72.0, z: -6.5 },
+      { x: 84.0, z: -6.5 },
+      { x: 74.0, z: 11.5 },
+    ],
+  },
+  {
+    // 6 -> Kawasan 7: Kerajaan Ilmu
+    spawn: { x: 110.0, z: 1.0, yaw: Math.PI * 0.5 },
+    arch: { x: 110.0, z: -3.5, rotY: 0 },
+    slots: [
+      { x: 105.0, z: 5.5 },
+      { x: 118.0, z: 5.5 },
+      { x: 103.0, z: -6.5 },
+      { x: 115.0, z: -6.5 },
+      { x: 110.0, z: 11.5 },
     ],
   },
 ];
 
-const PUSH_SLOTS: Array<{ x: number; z: number; dx: number; dz: number }> = [
-  { x: -8.0, z: -5.5, dx: 3.6, dz: 0 },
-  { x: -22.5, z: -2.0, dx: 0, dz: 3.6 },
-  { x: 18.2, z: 5.5, dx: 3.6, dz: 0 },
+const GRADE1_PUSH_SLOTS: Array<{ x: number; z: number; dx: number; dz: number }> = [
+  { x: -116.0, z: -5.0, dx: 4.0, dz: 0 },
+  { x: -79.0, z: 6.5, dx: 4.0, dz: 0 },
+  { x: 39.0, z: 5.0, dx: 4.0, dz: 0 },
 ];
 
 const GRADE1_LAB_ZONE: {
@@ -123,334 +202,67 @@ const GRADE1_LAB_ZONE: {
   arch: { x: number; z: number; rotY: number };
   slots: SlotCoord[];
 } = {
-  spawn: { x: 24.0, z: 22.0, yaw: -1.57 },
-  arch: { x: 25.0, z: 18.8, rotY: 0.2 },
+  spawn: { x: 106.0, z: -1.5, yaw: Math.PI },
+  arch: { x: 106.0, z: -4.2, rotY: 0 },
   slots: [
-    { x: 21.5, z: 24.8 },
-    { x: 24.0, z: 26.2 },
-    { x: 27.2, z: 25.8 },
-    { x: 22.0, z: 18.8 },
-    { x: 20.8, z: 21.6 },
+    { x: 102.0, z: 4.5 },
+    { x: 109.0, z: 4.5 },
+    { x: 102.0, z: -6.5 },
+    { x: 110.0, z: -6.5 },
+    { x: 106.0, z: 7.5 },
   ],
 };
 
-// 8 verified dry, walkable Desa Ceria regions for Grade 2 (East-West river at z ≈ -2)
-const GRADE2_ZONE_SPAWNS: Array<{
-  spawn: { x: number; z: number; yaw: number };
-  arch: { x: number; z: number; rotY: number };
-  slots: SlotCoord[];
-}> = [
-  {
-    // 0 -> Bab 1: Desa Bilangan sampai 100
-    spawn: { x: -10.5, z: 13.5, yaw: Math.PI * 0.5 },
-    arch: { x: -9.5, z: 16.5, rotY: 0 },
-    slots: [
-      { x: -14.0, z: 14.2 },
-      { x: -19.5, z: 13.5 },
-      { x: -18.5, z: 17.5 },
-      { x: -12.5, z: 18.2 },
-      { x: -7.5, z: 15.0 },
-    ],
-  },
-  {
-    // 1 -> Bab 2: Kebun Nilai Tempat
-    spawn: { x: 8.8, z: 13.5, yaw: -Math.PI * 0.5 },
-    arch: { x: 9.2, z: 16.2, rotY: 0 },
-    slots: [
-      { x: 9.5, z: 11.2 },
-      { x: 14.2, z: 11.8 },
-      { x: 14.2, z: 15.6 },
-      { x: 19.2, z: 13.5 },
-      { x: 19.5, z: 18.0 },
-    ],
-  },
-  {
-    // 2 -> Bab 3: Pasar Penjumlahan
-    spawn: { x: 0.0, z: 12.8, yaw: -Math.PI * 0.4 },
-    arch: { x: 1.8, z: 16.2, rotY: 0 },
-    slots: [
-      { x: 2.5, z: 11.6 },
-      { x: 5.8, z: 12.2 },
-      { x: 8.2, z: 15.2 },
-      { x: 3.2, z: 18.5 },
-      { x: -2.8, z: 16.0 },
-    ],
-  },
-  {
-    // 3 -> Bab 4: Gudang Pengurangan
-    spawn: { x: -11.5, z: -15.8, yaw: Math.PI },
-    arch: { x: -9.0, z: -13.5, rotY: 0 },
-    slots: [
-      { x: -15.2, z: -17.5 },
-      { x: -10.5, z: -17.5 },
-      { x: -6.5, z: -16.5 },
-      { x: -16.5, z: -14.2 },
-      { x: -6.0, z: -21.0 },
-    ],
-  },
-  {
-    // 4 -> Bab 5: Peternakan Perkalian
-    spawn: { x: -21.0, z: -15.5, yaw: Math.PI },
-    arch: { x: -18.5, z: -13.5, rotY: 0 },
-    slots: [
-      { x: -26.5, z: -16.5 },
-      { x: -22.5, z: -17.2 },
-      { x: -17.5, z: -17.0 },
-      { x: -26.0, z: -13.5 },
-      { x: -20.5, z: -26.5 },
-    ],
-  },
-  {
-    // 5 -> Bab 6: Dapur Pembagian
-    spawn: { x: 11.5, z: -15.5, yaw: Math.PI },
-    arch: { x: 8.2, z: -13.5, rotY: 0 },
-    slots: [
-      { x: 8.5, z: -17.2 },
-      { x: 11.8, z: -17.5 },
-      { x: 14.8, z: -17.2 },
-      { x: 16.5, z: -20.5 },
-      { x: 6.5, z: -20.5 },
-    ],
-  },
-  {
-    // 6 -> Bab 7: Bengkel Pengukuran
-    spawn: { x: 23.5, z: -15.2, yaw: Math.PI },
-    arch: { x: 19.5, z: -13.5, rotY: 0 },
-    slots: [
-      { x: 20.5, z: -16.8 },
-      { x: 24.5, z: -16.2 },
-      { x: 27.8, z: -16.8 },
-      { x: 21.5, z: -13.5 },
-      { x: 27.2, z: -25.8 },
-    ],
-  },
-  {
-    // 7 -> Bab 8: Taman Bangun Datar dan Ruang
-    spawn: { x: 0.0, z: -24.5, yaw: Math.PI },
-    arch: { x: 0.0, z: -21.5, rotY: 0 },
-    slots: [
-      { x: -4.8, z: -28.0 },
-      { x: 4.8, z: -28.0 },
-      { x: -6.2, z: -33.2 },
-      { x: 6.2, z: -33.2 },
-      { x: 0.0, z: -29.0 },
-    ],
-  },
+// 8 curved scenic valley road regions for Grade 2 Desa Ceria
+const GRADE2_ZONE_SPAWNS: ZoneSpawnDef[] = [-114, -82, -50, -4, 42, 68, 92, 116].map((sx) =>
+  makeCurvedZone(sx, 2)
+);
+
+// 8 crescent jungle trail regions for Grade 3 Hutan Misteri (Bab 2 creek bridge at x ≈ -82, main river at x ≈ 21)
+const GRADE3_ZONE_SPAWNS: ZoneSpawnDef[] = [-114, -82, -50, -4, 42, 68, 92, 116].map((sx, idx) =>
+  idx === 1
+    ? (() => {
+        const rz = getRoadCenterZ(-82, 3);
+        const rotY = getRoadTangentYaw(-82, 3);
+        return {
+          spawn: { x: -86.5, z: rz + 0.6, yaw: Math.PI * 0.5 },
+          arch: { x: -82, z: rz - 3.5, rotY },
+          slots: [
+            { x: -88.0, z: rz + 4.5 },
+            { x: -76.0, z: rz + 4.5 },
+            { x: -88.0, z: rz - 5.5 },
+            { x: -76.0, z: rz - 5.5 },
+            { x: -91.0, z: getRoadCenterZ(-91, 3) + 0.8 },
+          ],
+        };
+      })()
+    : makeCurvedZone(sx, 3)
+);
+
+// 8 twin-island archipelago regions for Grade 4 Pulau Teka-Teki (channel at x ≈ 21)
+const GRADE4_ZONE_SPAWNS: ZoneSpawnDef[] = [
+  makeCurvedZone(-114, 4),
+  makeCurvedZone(-82, 4),
+  (() => {
+    const rz = getRoadCenterZ(10, 4);
+    const rotY = getRoadTangentYaw(10, 4);
+    return {
+      // 2 -> Bab 3: Jembatan Mekanik (10, lever at 11.8, barrier at 15.7)
+      spawn: { x: 6.5, z: getRoadCenterZ(6.5, 4) + 0.6, yaw: Math.PI * 0.5 },
+      arch: { x: 10, z: rz - 3.5, rotY },
+      slots: [
+        { x: 4.0, z: rz + 4.5 },
+        { x: 9.0, z: rz + 4.5 },
+        { x: 4.5, z: rz - 5.2 },
+        { x: 11.5, z: rz - 5.2 },
+        { x: 1.5, z: getRoadCenterZ(1.5, 4) + 4.5 },
+      ],
+    };
+  })(),
+  ...[40, 62, 82, 100, 118].map((sx) => makeCurvedZone(sx, 4)),
 ];
 
-// 8 verified dry, walkable Hutan Misteri regions for Grade 3 (river at x ≈ 2)
-const GRADE3_ZONE_SPAWNS: Array<{
-  spawn: { x: number; z: number; yaw: number };
-  arch: { x: number; z: number; rotY: number };
-  slots: SlotCoord[];
-}> = [
-  {
-    // 0 -> Bab 1: Desa Kecil di Tepi Hutan
-    spawn: { x: -15.5, z: 14.0, yaw: 0.4 },
-    arch: { x: -16.0, z: 16.5, rotY: 0 },
-    slots: [
-      { x: -11.5, z: 14.5 },
-      { x: -17.0, z: 7.0 },
-      { x: -11.0, z: 10.0 },
-      { x: -20.5, z: 16.0 },
-      { x: -15.5, z: 20.5 },
-    ],
-  },
-  {
-    // 1 -> Bab 2: Sungai & Jembatan Kayu
-    spawn: { x: -5.4, z: 0.0, yaw: Math.PI * 0.5 },
-    arch: { x: -7.5, z: 0.0, rotY: Math.PI * 0.5 },
-    slots: [
-      { x: -6.5, z: 3.5 },
-      { x: -6.5, z: -3.5 },
-      { x: 10.5, z: 3.0 },
-      { x: 10.5, z: -3.0 },
-      { x: -10.5, z: 0.0 },
-    ],
-  },
-  {
-    // 2 -> Bab 3: Hutan Tropis & Ekosistem
-    spawn: { x: -18.0, z: -12.0, yaw: 0.2 },
-    arch: { x: -18.0, z: -8.5, rotY: 0 },
-    slots: [
-      { x: -14.0, z: -12.0 },
-      { x: -22.0, z: -11.5 },
-      { x: -14.5, z: -16.5 },
-      { x: -21.5, z: -16.5 },
-      { x: -18.0, z: -19.0 },
-    ],
-  },
-  {
-    // 3 -> Bab 4: Kebun & Area Pertanian
-    spawn: { x: -23.5, z: 23.5, yaw: -0.6 },
-    arch: { x: -21.5, z: 20.0, rotY: 0 },
-    slots: [
-      { x: -20.0, z: 24.5 },
-      { x: -27.5, z: 22.0 },
-      { x: -24.0, z: 18.5 },
-      { x: -18.0, z: 22.0 },
-      { x: -26.5, z: 27.0 },
-    ],
-  },
-  {
-    // 4 -> Bab 5: Air Terjun & Siklus Air
-    spawn: { x: 19.8, z: -15.2, yaw: 0.65 },
-    arch: { x: 19.0, z: -11.5, rotY: 0 },
-    slots: [
-      { x: 16.5, z: -15.0 },
-      { x: 22.5, z: -13.5 },
-      { x: 17.5, z: -19.5 },
-      { x: 22.0, z: -19.0 },
-      { x: 15.0, z: -11.0 },
-    ],
-  },
-  {
-    // 5 -> Bab 6: Gua Misterius
-    spawn: { x: -22.0, z: -26.5, yaw: 0.1 },
-    arch: { x: -22.0, z: -23.0, rotY: 0 },
-    slots: [
-      { x: -18.0, z: -26.0 },
-      { x: -26.0, z: -26.0 },
-      { x: -18.5, z: -22.0 },
-      { x: -25.5, z: -22.0 },
-      { x: -22.0, z: -20.0 },
-    ],
-  },
-  {
-    // 6 -> Bab 7: Laboratorium Alam
-    spawn: { x: 18.0, z: 12.0, yaw: -0.4 },
-    arch: { x: 18.0, z: 8.5, rotY: 0 },
-    slots: [
-      { x: 14.0, z: 12.0 },
-      { x: 22.5, z: 12.0 },
-      { x: 15.0, z: 16.5 },
-      { x: 21.5, z: 16.5 },
-      { x: 18.0, z: 17.5 },
-    ],
-  },
-  {
-    // 7 -> Bab 8: Kuil Pengetahuan
-    spawn: { x: 22.0, z: 24.0, yaw: 0.0 },
-    arch: { x: 22.0, z: 20.5, rotY: 0 },
-    slots: [
-      { x: 17.5, z: 24.0 },
-      { x: 26.5, z: 24.0 },
-      { x: 18.5, z: 20.0 },
-      { x: 25.5, z: 20.0 },
-      { x: 22.0, z: 18.5 },
-    ],
-  },
-];
-
-// 8 verified dry, walkable Pulau Teka-Teki regions for Grade 4 (channel at x ≈ 4)
-const GRADE4_ZONE_SPAWNS: Array<{
-  spawn: { x: number; z: number; yaw: number };
-  arch: { x: number; z: number; rotY: number };
-  slots: SlotCoord[];
-}> = [
-  {
-    // 0 -> Bab 1: Pulau Utama
-    spawn: { x: -14.0, z: 10.0, yaw: 0.3 },
-    arch: { x: -14.0, z: 6.5, rotY: 0 },
-    slots: [
-      { x: -10.5, z: 10.5 },
-      { x: -17.5, z: 9.5 },
-      { x: -11.0, z: 14.0 },
-      { x: -16.5, z: 5.5 },
-      { x: -9.5, z: 6.0 },
-    ],
-  },
-  {
-    // 1 -> Bab 2: Labirin Angka
-    spawn: { x: -22.0, z: -8.5, yaw: Math.PI },
-    arch: { x: -22.0, z: -6.5, rotY: 0 },
-    slots: [
-      { x: -16.8, z: -13.0 },
-      { x: -16.8, z: -21.2 },
-      { x: -26.0, z: -22.4 },
-      { x: -22.0, z: -22.5 },
-      { x: -25.0, z: -13.0 },
-    ],
-  },
-  {
-    // 2 -> Bab 3: Jembatan Mekanik
-    spawn: { x: -5.5, z: 0.0, yaw: Math.PI * 0.5 },
-    arch: { x: -8.5, z: 0.0, rotY: Math.PI * 0.5 },
-    slots: [
-      { x: -6.5, z: 3.5 },
-      { x: -6.5, z: -3.5 },
-      { x: -10.5, z: 3.5 },
-      { x: -10.5, z: -3.5 },
-      { x: -4.0, z: -3.0 },
-    ],
-  },
-  {
-    // 3 -> Bab 4: Hutan Pola & Bentuk
-    spawn: { x: -24.0, z: 20.5, yaw: 0.0 },
-    arch: { x: -24.0, z: 17.5, rotY: 0 },
-    slots: [
-      { x: -27.5, z: 22.0 },
-      { x: -20.5, z: 22.0 },
-      { x: -27.5, z: 27.5 },
-      { x: -20.5, z: 27.5 },
-      { x: -24.0, z: 24.5 },
-    ],
-  },
-  {
-    // 4 -> Bab 5: Gua Kristal (safe West/East positions)
-    spawn: { x: -12.0, z: 11.0, yaw: 0.2 },
-    arch: { x: -12.0, z: 7.5, rotY: 0 },
-    slots: [
-      { x: -15.5, z: 11.5 },
-      { x: -8.5, z: 11.5 },
-      { x: -14.0, z: 15.5 },
-      { x: -10.0, z: 15.5 },
-      { x: -12.0, z: 3.5 },
-    ],
-  },
-  {
-    // 5 -> Bab 6: Menara Logika (Eastern half, post-bridge)
-    spawn: { x: 24.0, z: 3.5, yaw: Math.PI },
-    arch: { x: 20.5, z: 3.5, rotY: 0 },
-    slots: [
-      { x: 21.0, z: 0.0 },
-      { x: 28.5, z: 1.5 },
-      { x: 21.5, z: -5.5 },
-      { x: 28.0, z: -5.5 },
-      { x: 17.0, z: 2.0 },
-    ],
-  },
-  {
-    // 6 -> Bab 7: Kuil Teka-Teki
-    spawn: { x: 18.0, z: -19.5, yaw: Math.PI },
-    arch: { x: 18.0, z: -16.5, rotY: 0 },
-    slots: [
-      { x: 14.0, z: -20.5 },
-      { x: 22.0, z: -20.5 },
-      { x: 14.5, z: -24.5 },
-      { x: 21.5, z: -24.5 },
-      { x: 18.0, z: -14.5 },
-    ],
-  },
-  {
-    // 7 -> Bab 8: Istana Pengetahuan
-    spawn: { x: 32.0, z: -21.0, yaw: Math.PI },
-    arch: { x: 29.0, z: -19.0, rotY: 0 },
-    slots: [
-      { x: 28.5, z: -22.5 },
-      { x: 35.5, z: -22.5 },
-      { x: 28.5, z: -27.0 },
-      { x: 35.5, z: -27.0 },
-      { x: 32.0, z: -18.5 },
-    ],
-  },
-];
-
-const GRADE4_PUSH_SLOTS: Array<{ x: number; z: number; dx: number; dz: number }> = [
-  { x: -15.5, z: 7.5, dx: 3.5, dz: 0 },
-  { x: -11.5, z: 12.5, dx: 0, dz: 3.5 },
-  { x: -17.5, z: 2.5, dx: 3.5, dz: 0 },
-];
+const GRADE4_PUSH_SLOTS = makePushSlots([-116, -84, 4.5], 4);
 
 function hexStringToNumber(hex: string): number {
   const clean = hex.replace('#', '');
@@ -459,10 +271,21 @@ function hexStringToNumber(hex: string): number {
 }
 
 function getZonesForGrade(grade: GradeNumber) {
+  if (grade === 1) return GRADE1_ZONE_SPAWNS;
   if (grade === 2) return GRADE2_ZONE_SPAWNS;
   if (grade === 3) return GRADE3_ZONE_SPAWNS;
   if (grade === 4) return GRADE4_ZONE_SPAWNS;
-  return ZONE_SPAWNS;
+  if (grade === 5) return GRADE5_ZONE_SPAWNS;
+  return GRADE6_ZONE_SPAWNS;
+}
+
+function getPushSlotsForGrade(grade: GradeNumber) {
+  if (grade === 1) return GRADE1_PUSH_SLOTS;
+  if (grade === 2) return GRADE2_PUSH_SLOTS;
+  if (grade === 3) return GRADE3_PUSH_SLOTS;
+  if (grade === 4) return GRADE4_PUSH_SLOTS;
+  if (grade === 5) return GRADE5_PUSH_SLOTS;
+  return GRADE6_PUSH_SLOTS;
 }
 
 function isGrade1LabChapter(chapterId: string): boolean {
@@ -487,7 +310,7 @@ function buildStationsFromSpecs(
     grade === 1 && isGrade1LabChapter(chapterId)
       ? GRADE1_LAB_ZONE
       : zones[(Math.max(1, chapterNumber) - 1) % zones.length];
-  const pushList = grade === 4 ? GRADE4_PUSH_SLOTS : PUSH_SLOTS;
+  const pushList = getPushSlotsForGrade(grade);
   return specs.map((spec, idx) => {
     if (spec.actionType === 'push') {
       const pSlot = pushList[idx % pushList.length];
@@ -1159,44 +982,148 @@ function buildScenarioSpec(chapter: SubjectChapter, subjectColor: number): {
   }
 
   if (chapter.grade === 2 && chapter.subjectId === 'bahasa-indonesia') {
+    if (chapter.chapterNumber <= 2) {
+      return {
+        zoneTitle: 'Rumah Perasaan & Kesehatan Kelas 2',
+        missionType: 'collect-labeled',
+        missionVerb: 'Kumpulkan Kartu Empati & Sehat',
+        objectiveBanner: 'Temukan 4 kartu kalimat perasaan sopan dan kebiasaan membaca yang sehat di Desa Ceria.',
+        specs: [
+          { label: 'Empati', sublabel: 'Menghibur Teman', modelKind: 'word-crate', colorHex: 0x0284c7, actionType: 'collect', completionMessage: 'Ucapkan "Jangan sedih, ayo kita coba lagi bersama!" saat teman bersedih.' },
+          { label: 'Huruf Kapital', sublabel: 'Awal Kalimat & Nama', modelKind: 'word-crate', colorHex: 0x059669, actionType: 'collect', completionMessage: 'Huruf kapital digunakan pada awal kalimat dan huruf pertama nama orang.' },
+          { label: 'Jarak Mata', sublabel: 'Membaca Terang 30cm', modelKind: 'book-pedestal', colorHex: 0xd97706, actionType: 'collect', completionMessage: 'Baca buku di tempat terang dengan jarak sekitar 30 cm dan duduk tegak.' },
+          { label: 'Tanda Titik', sublabel: 'Kalimat Berita', modelKind: 'book-pedestal', colorHex: 0x7c3aed, actionType: 'collect', completionMessage: 'Kalimat berita selalu diakhiri tanda titik (.) dengan rapi.' },
+        ],
+      };
+    }
+    if (chapter.chapterNumber <= 4) {
+      return {
+        zoneTitle: 'Balai S-P-O-K & ADIKSIMBA',
+        missionType: 'collect-labeled',
+        missionVerb: 'Rangkai Pola S-P-O-K & Tanya',
+        objectiveBanner: 'Kumpulkan unsur Subjek, Predikat, Objek, Keterangan & kata tanya ADIKSIMBA!',
+        specs: [
+          { label: 'S - Subjek', sublabel: 'Pelaku (Ibu / Adik)', modelKind: 'word-crate', colorHex: 0x0284c7, actionType: 'collect', completionMessage: 'Subjek adalah pelaku kegiatan dalam kalimat (contoh: Adik, Petani).' },
+          { label: 'P - Predikat', sublabel: 'Kata Kerja (Menyiram)', modelKind: 'word-crate', colorHex: 0x059669, actionType: 'collect', completionMessage: 'Predikat menjelaskan perbuatan pelaku (membaca, menyiram, menulis).' },
+          { label: 'O - Objek', sublabel: 'Sasaran (Bunga / Buku)', modelKind: 'word-crate', colorHex: 0xd97706, actionType: 'collect', completionMessage: 'Objek menerima tindakan predikat: "Adik menyiram BUNGA".' },
+          { label: 'ADIKSIMBA', sublabel: 'Apa, Di mana, Kapan...', modelKind: 'book-pedestal', colorHex: 0x7c3aed, actionType: 'collect', completionMessage: 'ADIKSIMBA membantu kita menggali informasi lengkap dari sebuah cerita!' },
+        ],
+      };
+    }
+    if (chapter.chapterNumber <= 6) {
+      return {
+        zoneTitle: 'Pasar Fakta, Opini & Tanda Koma',
+        missionType: 'collect-labeled',
+        missionVerb: 'Pilah Fakta, Opini & Koma',
+        objectiveBanner: 'Temukan 4 papan penggunaan tanda koma rincian serta perbedaan fakta dan opini.',
+        specs: [
+          { label: 'Koma (,)', sublabel: 'Wortel, Jagung, & Tomat', modelKind: 'word-crate', colorHex: 0xea580c, actionType: 'collect', completionMessage: 'Tanda koma memisahkan rincian lebih dari dua benda sebelum kata "dan"!' },
+          { label: 'Fakta Nyata', sublabel: 'Dapat Dibuktikan', modelKind: 'book-pedestal', colorHex: 0x059669, actionType: 'collect', completionMessage: 'Contoh fakta: "Matahari terbit dari sebelah timur" (benar-benar nyata).' },
+          { label: 'Opini Pribadi', sublabel: 'Pendapat Seseorang', modelKind: 'book-pedestal', colorHex: 0x7c3aed, actionType: 'collect', completionMessage: 'Contoh opini: "Sayur wortel adalah sayur paling lezat!"' },
+          { label: 'Uang & Harga', sublabel: 'Membaca Label Barang', modelKind: 'word-crate', colorHex: 0x0284c7, actionType: 'collect', completionMessage: 'Cermat membaca fakta harga & daftar belanja melatih hidup hemat.' },
+        ],
+      };
+    }
     return {
-      zoneTitle: 'Jejak Petunjuk & Misteri Desa',
+      zoneTitle: 'Perpustakaan Kata Hubung & Ringkasan',
       missionType: 'collect-labeled',
-      missionVerb: 'Baca Petunjuk Misteri Desa',
-      objectiveBanner: 'Temukan 4 papan petunjuk cerita di Desa Ceria untuk memecahkan misteri.',
+      missionVerb: 'Kumpulkan Kartu Kata Hubung',
+      objectiveBanner: 'Temukan 4 papan kata hubung (dan, tetapi, atau) serta gagasan pokok ringkasan!',
       specs: [
-        {
-          label: 'Petunjuk 1',
-          sublabel: 'Siapa Tokohnya?',
-          modelKind: 'word-crate',
-          colorHex: 0x0284c7,
-          actionType: 'collect',
-          completionMessage: 'Petunjuk 1: Kata tanya "Siapa" menanyakan tokoh pelaku cerita!',
-        },
-        {
-          label: 'Petunjuk 2',
-          sublabel: 'Di Mana Tempatnya?',
-          modelKind: 'word-crate',
-          colorHex: 0x059669,
-          actionType: 'collect',
-          completionMessage: 'Petunjuk 2: Kata tanya "Di mana" menunjukkan latar tempat!',
-        },
-        {
-          label: 'Petunjuk 3',
-          sublabel: 'Kapan Terjadinya?',
-          modelKind: 'word-crate',
-          colorHex: 0xd97706,
-          actionType: 'collect',
-          completionMessage: 'Petunjuk 3: Kata tanya "Kapan" menunjukkan latar waktu kejadian!',
-        },
-        {
-          label: 'Petunjuk 4',
-          sublabel: 'Pesan Cerita',
-          modelKind: 'book-pedestal',
-          colorHex: 0x7c3aed,
-          actionType: 'collect',
-          completionMessage: 'Misteri Desa terpecahkan lewat pemahaman bacaan yang cermat!',
-        },
+        { label: 'Kata "dan"', sublabel: 'Penghubung Sejalan', modelKind: 'word-crate', colorHex: 0x059669, actionType: 'collect', completionMessage: '"Dan" menggabungkan dua hal setara: "Bima menyapu dan Sari mengepel."' },
+        { label: 'Kata "tetapi"', sublabel: 'Penghubung Berlawanan', modelKind: 'word-crate', colorHex: 0xd97706, actionType: 'collect', completionMessage: '"Tetapi" menyatakan pertentangan: "Langit cerah, tetapi sebentar lagi hujan."' },
+        { label: 'Ide Pokok', sublabel: 'Inti Paragraf', modelKind: 'book-pedestal', colorHex: 0x0284c7, actionType: 'collect', completionMessage: 'Ringkasan diambil dari gagasan pokok tiap paragraf secara urut.' },
+        { label: 'Dongeng Fabel', sublabel: 'Amanat Cerita', modelKind: 'book-pedestal', colorHex: 0x7c3aed, actionType: 'collect', completionMessage: 'Fabel adalah cerita binatang yang menyampaikan pesan budi pekerti.' },
+      ],
+    };
+  }
+
+  if (chapter.grade === 2 && chapter.subjectId === 'pancasila') {
+    return {
+      zoneTitle: `Balai Pancasila · ${chapter.title.replace(/^Bab \d+:\s*/, '')}`,
+      missionType: 'activate-nodes',
+      missionVerb: 'Aktifkan Pilar Pancasila Desa',
+      objectiveBanner: chapter.tantanganPetualangan.instruction,
+      specs: [
+        { label: 'Sila 1 & 2', sublabel: 'Bintang & Rantai Emas', modelKind: 'royal-gate-lock', colorHex: 0xdc2626, actionType: 'activate', completionMessage: 'Bintang = Ketuhanan YME; Rantai Emas = Kemanusiaan yang adil dan beradab!' },
+        { label: 'Hak & Kewajiban', sublabel: 'Belajar & Piket Kelas', modelKind: 'royal-gate-lock', colorHex: 0x0284c7, actionType: 'activate', completionMessage: 'Setelah menerima hak belajar nyaman, siswa berkewajiban menjaga kebersihan kelas.' },
+        { label: 'Musyawarah', sublabel: 'Sila 4 · Kepala Banteng', modelKind: 'royal-gate-lock', colorHex: 0xd97706, actionType: 'activate', completionMessage: 'Musyawarah mufakat mendengarkan pendapat semua peserta dengan lapang dada.' },
+        { label: 'Gotong Royong', sublabel: 'Berat Sama Dipikul', modelKind: 'royal-gate-lock', colorHex: 0x059669, actionType: 'activate', completionMessage: 'Kerja bakti bersama membuat pekerjaan berat menjadi cepat selesai dan akrab!' },
+      ],
+    };
+  }
+
+  if (chapter.grade === 2 && chapter.subjectId === 'pjok') {
+    return {
+      zoneTitle: `Lapangan PJOK · ${chapter.title.replace(/^Bab \d+:\s*/, '')}`,
+      missionType: 'activate-nodes',
+      missionVerb: 'Selesaikan Pos Latihan PJOK',
+      objectiveBanner: chapter.tantanganPetualangan.instruction,
+      specs: [
+        { label: 'Pemanasan', sublabel: 'Non-Lokomotor Aman', modelKind: 'organ-pod', colorHex: 0xf97316, actionType: 'activate', completionMessage: 'Mengayun lengan dan memutar pinggang sebelum olahraga mencegah cedera otot!' },
+        { label: 'Manipulatif', sublabel: 'Lempar & Tangkap Bola', modelKind: 'planet-orb', colorHex: 0x0284c7, actionType: 'activate', completionMessage: 'Mata fokus menatap datangnya bola saat berlatih gerak manipulatif.' },
+        { label: 'Keseimbangan', sublabel: 'Titian & Kapal Terbang', modelKind: 'organ-pod', colorHex: 0x16a34a, actionType: 'activate', completionMessage: 'Rentangkan kedua tangan di balok titian atau matras agar tubuh stabil!' },
+        { label: 'Gizi & Sehat', sublabel: 'Isi Piringku & Kebersihan', modelKind: 'fruit-basket', colorHex: 0xd97706, actionType: 'activate', completionMessage: 'Makan karbohidrat, protein, sayur, buah serta cuci tangan menjaga kebugaran!' },
+      ],
+    };
+  }
+
+  if (chapter.grade === 2 && chapter.subjectId === 'seni-budaya') {
+    return {
+      zoneTitle: `Sanggar Seni · ${chapter.title.replace(/^Bab \d+:\s*/, '')}`,
+      missionType: 'activate-nodes',
+      missionVerb: 'Eksplorasi Pos Karya Seni',
+      objectiveBanner: chapter.tantanganPetualangan.instruction,
+      specs: [
+        { label: 'Kolase Alam', sublabel: 'Daun & Biji-bijian', modelKind: 'book-pedestal', colorHex: 0x16a34a, actionType: 'activate', completionMessage: 'Kolase memakai biji jagung, kacang hijau, dan daun kering dengan lem putih.' },
+        { label: 'Warna Sekunder', sublabel: 'Hijau, Oranye, Ungu', modelKind: 'planet-orb', colorHex: 0x9333ea, actionType: 'activate', completionMessage: 'Merah+Kuning=Oranye, Kuning+Biru=Hijau, Merah+Biru=Ungu!' },
+        { label: 'Alat Melodis', sublabel: 'Angklung & Do-Re-Mi', modelKind: 'circuit-switch', colorHex: 0xf59e0b, actionType: 'activate', completionMessage: 'Angklung dan pianika dapat memainkan melodi lagu gembira dengan dinamika.' },
+        { label: 'Karya 2D & 3D', sublabel: 'Pameran Apresiasi', modelKind: 'book-pedestal', colorHex: 0xe11d48, actionType: 'activate', completionMessage: 'Lukisan bersifat 2D (datar), sedangkan patung plastisin bersifat 3D (beruang).' },
+      ],
+    };
+  }
+
+  if (chapter.grade === 2 && chapter.subjectId === 'bahasa-inggris') {
+    return {
+      zoneTitle: `English Village · ${chapter.title.replace(/^Bab \d+:\s*/, '')}`,
+      missionType: 'collect-labeled',
+      missionVerb: 'Kumpulkan Kartu Bahasa Inggris',
+      objectiveBanner: chapter.tantanganPetualangan.instruction,
+      specs: [
+        { label: 'Cow & Banana', sublabel: 'I like Mango', modelKind: 'word-crate', colorHex: 0x4f46e5, actionType: 'collect', completionMessage: 'Cow = Sapi, Banana = Pisang, I like mango = Saya suka mangga!' },
+        { label: 'Father & Twelve', sublabel: 'Family & 11–20', modelKind: 'word-crate', colorHex: 0x0284c7, actionType: 'collect', completionMessage: 'Mother (Ibu), Father (Ayah), Eleven (11), Twelve (12), Fifteen (15).' },
+        { label: 'In / On / Under', sublabel: 'Rooms in My House', modelKind: 'book-pedestal', colorHex: 0x059669, actionType: 'collect', completionMessage: 'In = di dalam, On = di atas meja, Under = di bawah kursi!' },
+        { label: 'Monday–Sunday', sublabel: 'Daily Routine', modelKind: 'book-pedestal', colorHex: 0xd97706, actionType: 'collect', completionMessage: 'Today is Monday, tomorrow is Tuesday! Wake up, breakfast, study!' },
+      ],
+    };
+  }
+
+  if (chapter.grade === 2 && chapter.subjectId === 'muatan-lokal') {
+    return {
+      zoneTitle: `Sanggar Budaya Nusantara · Bab ${chapter.chapterNumber}`,
+      missionType: 'activate-nodes',
+      missionVerb: 'Pelajari Warisan Budaya Daerah',
+      objectiveBanner: chapter.tantanganPetualangan.instruction,
+      specs: [
+        { label: 'Kata Santun', sublabel: 'Matur Nuwun / Punten', modelKind: 'book-pedestal', colorHex: 0xb45309, actionType: 'activate', completionMessage: 'Ucapkan sapaan santun seperti Matur nuwun, Hatur nuhun, atau Matur suksma!' },
+        { label: 'Rumah Adat', sublabel: 'Joglo, Gadang, Honai', modelKind: 'royal-gate-lock', colorHex: 0x9a3412, actionType: 'activate', completionMessage: 'Joglo (Jawa), Rumah Gadang (Minang), Tongkonan (Toraja), Honai (Papua).' },
+        { label: 'Congklak', sublabel: 'Tembang Dolanan', modelKind: 'circuit-switch', colorHex: 0x0d9488, actionType: 'activate', completionMessage: 'Permainan congklak melatih ketelitian berhitung serta sikap jujur dan rukun.' },
+        { label: 'Kuliner & Fabel', sublabel: 'Papeda, Klepon, Rendang', modelKind: 'fruit-basket', colorHex: 0xd97706, actionType: 'activate', completionMessage: 'Makanan khas daerah dibuat dari bahan lokal dan cerita rakyat mewariskan amanat baik.' },
+      ],
+    };
+  }
+
+  if (chapter.grade === 2 && chapter.subjectId === 'agama') {
+    return {
+      zoneTitle: `Rumah Ibadah Kelas 2 · ${chapter.title.replace(/^Bab \d+:\s*/, '')}`,
+      missionType: 'activate-nodes',
+      missionVerb: 'Aktifkan Stasiun Akhlak Mulia',
+      objectiveBanner: chapter.tantanganPetualangan.instruction,
+      specs: [
+        { label: 'Doa Harian', sublabel: 'Awali Belajar dengan Doa', modelKind: 'royal-gate-lock', colorHex: 0x0d9488, actionType: 'activate', completionMessage: 'Berdoa dengan khusyuk dan tenang di rumah ibadah menumbuhkan syukur.' },
+        { label: 'Kasih Keluarga', sublabel: 'Patuh pada Orang Tua', modelKind: 'book-pedestal', colorHex: 0x0284c7, actionType: 'activate', completionMessage: 'Menghormati orang tua dan menyayangi saudara adalah ajaran terpuji.' },
+        { label: 'Jujur & Amanah', sublabel: 'Berkata Apa Adanya', modelKind: 'royal-gate-lock', colorHex: 0x059669, actionType: 'activate', completionMessage: 'Anak yang jujur dipercaya teman, guru, dan disayangi Tuhan.' },
+        { label: 'Hidup Rukun', sublabel: 'Toleransi Antarumat', modelKind: 'royal-gate-lock', colorHex: 0x7c3aed, actionType: 'activate', completionMessage: 'Saling menghargai teman berbeda keyakinan menjaga kedamaian desa.' },
       ],
     };
   }
@@ -1695,8 +1622,6 @@ export function buildChapter3DMission(
     spawnPoint:
       chapter.grade === 1 && isGrade1LabChapter(chapter.id)
         ? GRADE1_LAB_ZONE.spawn
-        : chapter.grade === 1 && chapter.subjectId === 'ipas'
-        ? { x: -12.5, z: 3.5, yaw: 0.35 }
         : scenario.missionType === 'push-box'
         ? zones[0].spawn
         : zone.spawn,

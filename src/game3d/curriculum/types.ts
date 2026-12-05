@@ -39,6 +39,43 @@ export interface SavedArtwork {
   createdAt: number;
 }
 
+export type Grade2QuestionKind =
+  | 'pilihan-ganda'
+  | 'benar-salah'
+  | 'mencocokkan'
+  | 'mengurutkan'
+  | 'isian-angka'
+  | 'susun-kalimat'
+  | 'cerita'
+  | 'hitung-benda'
+  | 'amati-gambar'
+  | 'pilih-tindakan';
+
+export interface Grade2VisualAid {
+  scene:
+    | 'count-items'
+    | 'clock'
+    | 'money'
+    | 'fraction'
+    | 'plant'
+    | 'animal'
+    | 'weather'
+    | 'pancasila'
+    | 'shapes'
+    | 'body-health'
+    | 'culture'
+    | 'story-scene';
+  caption: string;
+  items?: Array<{ label: string; emoji: string; count?: number; color?: string }>;
+  equationText?: string;
+}
+
+export interface Grade2MatchingPair {
+  id: string;
+  left: string;
+  right: string;
+}
+
 export interface QuestionItem {
   id: string;
   prompt: string;
@@ -47,6 +84,45 @@ export interface QuestionItem {
   penjelasan: string;
   hints?: string[];
   skillTag?: string;
+  // Optional Grade 2 multi-format interactive quiz fields
+  qKind?: Grade2QuestionKind;
+  visualAid?: Grade2VisualAid;
+  matchingPairs?: Grade2MatchingPair[];
+  orderItems?: string[]; // Correct order array
+  numericAnswer?: number;
+  numericUnit?: string;
+  wordBank?: string[]; // Correct order of words for susun-kalimat
+  pointsValue?: number;
+}
+
+export interface SubmateriUnit {
+  id: string;
+  babId: string;
+  order: number;
+  title: string;
+  tujuanPembelajaran: string[];
+  materiSteps: Array<{
+    title: string;
+    body: string;
+    highlight: string;
+    visualEmoji: string;
+  }>;
+  contohNyata: Array<{
+    title: string;
+    story: string;
+    visualDemo: string;
+    conclusion: string;
+  }>;
+  interactiveMission: {
+    title: string;
+    npcName: string;
+    npcRole: string;
+    locationLabel: string;
+    instruction: string;
+    rewardCoins: number;
+    milestoneId: string;
+  };
+  practiceQuestions: QuestionItem[];
 }
 
 export interface ChapterScoreHistoryEntry {
@@ -64,6 +140,7 @@ export interface SubjectChapter {
   grade: GradeNumber;
   subjectId: SubjectId;
   chapterNumber: number;
+  semester?: 1 | 2;
   title: string;
   tujuanPembelajaran: string[];
   materiLengkap: string[];
@@ -78,10 +155,14 @@ export interface SubjectChapter {
   };
   questions: QuestionItem[];
   variationQuestions?: QuestionItem[];
+  submateri?: SubmateriUnit[];
+  evaluasiBabQuestions?: QuestionItem[];
   rewardCoins: number;
   rewardXp: number;
   rewardBadge: string;
 }
+
+export type BabOrder = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface PlayerProgress3D {
   playerName: string;
@@ -90,13 +171,14 @@ export interface PlayerProgress3D {
   localRegion: LocalRegionId;
   englishEnabled: boolean;
   activeGrade: GradeNumber;
-  activeBab: 1 | 2 | 3 | 4;
+  activeBab: BabOrder;
   activeSubject: SubjectId;
   activeChapterId: string;
   coins: number;
   score: number;
   xp: number;
   soundEnabled: boolean;
+  soundVolume: number;
   // Granular Kurikulum Merdeka per-subject chapter progress
   studiedChapters: string[];
   completedChapters: string[];
@@ -121,7 +203,17 @@ export interface PlayerProgress3D {
   visitedInteriors: string[];
   completedMissions: string[];
   marketPurchases: number;
+  grade1CompletedRegions: string[];
+  grade1PlaygroundStars: Record<string, number>;
+  grade1PlaygroundBestScores: Record<string, number>;
   seenTutorial?: boolean;
+  hasChosenCharacter?: boolean;
+  lastSafePosition?: {
+    grade: GradeNumber;
+    x: number;
+    z: number;
+    yaw: number;
+  } | null;
 }
 
 export const STORAGE_KEY = 'jelajah_ilmu_nusantara_3d_v2';
@@ -140,6 +232,7 @@ export const DEFAULT_PROGRESS: PlayerProgress3D = {
   score: 0,
   xp: 0,
   soundEnabled: true,
+  soundVolume: 0.75,
   studiedChapters: [],
   completedChapters: [],
   chapterScores: {},
@@ -161,7 +254,12 @@ export const DEFAULT_PROGRESS: PlayerProgress3D = {
   visitedInteriors: [],
   completedMissions: [],
   marketPurchases: 0,
+  grade1CompletedRegions: [],
+  grade1PlaygroundStars: {},
+  grade1PlaygroundBestScores: {},
   seenTutorial: false,
+  hasChosenCharacter: false,
+  lastSafePosition: null,
 };
 
 export function loadPlayerProgress(): PlayerProgress3D {
@@ -173,15 +271,25 @@ export function loadPlayerProgress(): PlayerProgress3D {
       parsed.activeGrade && parsed.activeGrade >= 1 && parsed.activeGrade <= 6
         ? parsed.activeGrade
         : DEFAULT_PROGRESS.activeGrade;
+    const rawBab = Number(parsed.activeBab);
+    const safeBab: BabOrder =
+      Number.isInteger(rawBab) && rawBab >= 1 && rawBab <= 6
+        ? (rawBab as BabOrder)
+        : DEFAULT_PROGRESS.activeBab;
     return {
       ...DEFAULT_PROGRESS,
       ...parsed,
       localRegion: parsed.localRegion ?? DEFAULT_PROGRESS.localRegion,
       activeGrade: safeGrade,
+      activeBab: safeBab,
       activeChapterId:
         typeof parsed.activeChapterId === 'string' && parsed.activeChapterId.length > 0
           ? parsed.activeChapterId
           : `g${safeGrade}-bi-1`,
+      soundVolume:
+        typeof parsed.soundVolume === 'number' && Number.isFinite(parsed.soundVolume)
+          ? Math.min(1, Math.max(0, parsed.soundVolume))
+          : DEFAULT_PROGRESS.soundVolume,
       studiedChapters: Array.isArray(parsed.studiedChapters) ? parsed.studiedChapters : [],
       completedChapters: Array.isArray(parsed.completedChapters) ? parsed.completedChapters : [],
       chapterScores:
@@ -229,7 +337,43 @@ export function loadPlayerProgress(): PlayerProgress3D {
       visitedInteriors: Array.isArray(parsed.visitedInteriors) ? parsed.visitedInteriors : [],
       completedMissions: Array.isArray(parsed.completedMissions) ? parsed.completedMissions : [],
       marketPurchases: typeof parsed.marketPurchases === 'number' ? parsed.marketPurchases : 0,
+      grade1CompletedRegions: Array.isArray(parsed.grade1CompletedRegions)
+        ? parsed.grade1CompletedRegions
+        : [],
+      grade1PlaygroundStars:
+        parsed.grade1PlaygroundStars && typeof parsed.grade1PlaygroundStars === 'object'
+          ? parsed.grade1PlaygroundStars
+          : {},
+      grade1PlaygroundBestScores:
+        parsed.grade1PlaygroundBestScores && typeof parsed.grade1PlaygroundBestScores === 'object'
+          ? parsed.grade1PlaygroundBestScores
+          : {},
       seenTutorial: typeof parsed.seenTutorial === 'boolean' ? parsed.seenTutorial : false,
+      hasChosenCharacter:
+        typeof parsed.hasChosenCharacter === 'boolean'
+          ? parsed.hasChosenCharacter
+          : Number(parsed.xp ?? 0) > 0 ||
+            (Array.isArray(parsed.completedChapters) && parsed.completedChapters.length > 0),
+      lastSafePosition:
+        parsed.lastSafePosition &&
+        typeof parsed.lastSafePosition === 'object' &&
+        typeof parsed.lastSafePosition.x === 'number' &&
+        Number.isFinite(parsed.lastSafePosition.x) &&
+        typeof parsed.lastSafePosition.z === 'number' &&
+        Number.isFinite(parsed.lastSafePosition.z) &&
+        parsed.lastSafePosition.grade >= 1 &&
+        parsed.lastSafePosition.grade <= 6
+          ? {
+              grade: parsed.lastSafePosition.grade,
+              x: parsed.lastSafePosition.x,
+              z: parsed.lastSafePosition.z,
+              yaw:
+                typeof parsed.lastSafePosition.yaw === 'number' &&
+                Number.isFinite(parsed.lastSafePosition.yaw)
+                  ? parsed.lastSafePosition.yaw
+                  : 0,
+            }
+          : null,
     };
   } catch {
     return { ...DEFAULT_PROGRESS };

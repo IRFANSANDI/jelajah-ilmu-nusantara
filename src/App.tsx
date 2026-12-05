@@ -3,9 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import {
+  BabOrder,
   DEFAULT_PROGRESS,
   getGradeCompletedCount,
   isBabUnlocked,
@@ -36,17 +37,26 @@ import { sound3d } from './game3d/sound3d';
 import { MenuNav, MenuTabId } from './components/MenuNav';
 import { MenuHomeView } from './components/MenuHomeView';
 import { GradeSelect3DView } from './components/GradeSelect3DView';
+import { BabSelect3DView } from './components/BabSelect3DView';
 import { AdventureMap3DView } from './components/AdventureMap3DView';
 import { SubjectsMateriView } from './components/SubjectsMateriView';
-import { Inventory3DView } from './components/Inventory3DView';
-import { Achievements3DView } from './components/Achievements3DView';
-import { PlayerProfile3DView } from './components/PlayerProfile3DView';
-import { Grade1RegionId } from './game3d/grade1SubjectWorlds';
+import {
+  PlayerProfile3DView,
+  ProfileSubTabId,
+} from './components/PlayerProfile3DView';
+import {
+  getGrade1RegionProgress,
+  GRADE1_OPEN_WORLD_REGIONS,
+  Grade1PlaygroundGameId,
+  Grade1RegionId,
+  normalizeGrade1RegionId,
+} from './game3d/grade1SubjectWorlds';
 import { PlayWorld3D } from './components/PlayWorld3D';
 import { GradeUpTransitionModal } from './components/GradeUpTransitionModal';
 import { BeginnerTutorialModal } from './components/BeginnerTutorialModal';
 import type { AdaptiveQuizResult } from './components/AdaptiveQuizRunner';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { StartupSplashFlow } from './components/StartupSplashFlow';
 
 function evaluateAchievements(next: PlayerProgress3D): {
   updated: PlayerProgress3D;
@@ -103,7 +113,13 @@ export default function App() {
   );
   const [mode, setMode] = useState<'menu' | 'play3d'>('menu');
   const [activeTab, setActiveTab] = useState<MenuTabId>('home');
-  const [targetRegionId, setTargetRegionId] = useState<Grade1RegionId | null>(null);
+  const [prevTab, setPrevTab] = useState<MenuTabId>('home');
+  const [selectedGradeForBab, setSelectedGradeForBab] = useState<GradeNumber>(
+    () => loadPlayerProgress().activeGrade
+  );
+  const [profileSubTab, setProfileSubTab] =
+    useState<ProfileSubTabId>('ringkasan');
+  const [targetRegionId, setTargetRegionId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [gradeUpInfo, setGradeUpInfo] = useState<{
     fromGrade: GradeNumber;
@@ -111,6 +127,149 @@ export default function App() {
     scorePct?: number;
   } | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [startupCompleted, setStartupCompleted] = useState(false);
+  const [launchEpoch, setLaunchEpoch] = useState(1);
+  const menuScrollRef = useRef<HTMLDivElement | null>(null);
+  const startupCompletedRef = useRef(startupCompleted);
+  startupCompletedRef.current = startupCompleted;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
+  const handleStartupComplete = useCallback(() => {
+    setStartupCompleted(true);
+  }, []);
+
+  useEffect(() => {
+    let hiddenAt = 0;
+
+    const restartLaunchFlow = (resetToMenu = false) => {
+      if (!startupCompletedRef.current) return;
+      if (resetToMenu) {
+        setTargetRegionId(null);
+        setMode('menu');
+        setActiveTab('home');
+      }
+      setStartupCompleted(false);
+      setLaunchEpoch((prev) => prev + 1);
+    };
+
+    const isInstalledAndroidRuntime = () => {
+      const standaloneMatch =
+        window.matchMedia?.('(display-mode: standalone)').matches ||
+        window.matchMedia?.('(display-mode: fullscreen)').matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone ===
+          true;
+      const isCapacitor =
+        typeof (window as unknown as { Capacitor?: unknown }).Capacitor !==
+        'undefined';
+      return Boolean(standaloneMatch || isCapacitor);
+    };
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        restartLaunchFlow(true);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (
+        document.visibilityState === 'visible' &&
+        hiddenAt > 0 &&
+        Date.now() - hiddenAt >= 800 &&
+        isInstalledAndroidRuntime() &&
+        modeRef.current === 'menu'
+      ) {
+        hiddenAt = 0;
+        restartLaunchFlow(true);
+      } else {
+        hiddenAt = 0;
+      }
+    };
+
+    const handleCordovaPause = () => {
+      hiddenAt = Date.now();
+    };
+
+    const handleCordovaResume = () => {
+      if (
+        hiddenAt > 0 &&
+        Date.now() - hiddenAt >= 800 &&
+        modeRef.current === 'menu'
+      ) {
+        hiddenAt = 0;
+        restartLaunchFlow(true);
+      }
+    };
+
+    window.addEventListener('pageshow', handlePageShow);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('pause', handleCordovaPause);
+    document.addEventListener('resume', handleCordovaResume);
+
+    const winWithLaunch = window as unknown as {
+      launchQueue?: {
+        setConsumer: (consumer: (launchParams: unknown) => void) => void;
+      };
+    };
+    if (winWithLaunch.launchQueue?.setConsumer) {
+      winWithLaunch.launchQueue.setConsumer(() => {
+        restartLaunchFlow(true);
+      });
+    }
+
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('pause', handleCordovaPause);
+      document.removeEventListener('resume', handleCordovaResume);
+    };
+  }, []);
+
+  const handleSelectTab = useCallback(
+    (tab: MenuTabId) => {
+      if (tab !== activeTab) {
+        if (tab !== 'bab') {
+          setPrevTab(activeTab === 'bab' ? 'kelas' : activeTab);
+        }
+        setActiveTab(tab);
+      }
+      menuScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [activeTab]
+  );
+
+  const handleOpenProfileSection = useCallback(
+    (subTab: ProfileSubTabId) => {
+      if (activeTab !== 'profil') {
+        setPrevTab(activeTab === 'bab' ? 'kelas' : activeTab);
+      }
+      setProfileSubTab(subTab);
+      setActiveTab('profil');
+      menuScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [activeTab]
+  );
+
+  const handleSelectGradeForBab = useCallback(
+    (grade: GradeNumber) => {
+      setSelectedGradeForBab(grade);
+      setProgress((prev) => ({
+        ...prev,
+        activeGrade: grade,
+        activeBab: isBabUnlocked(prev, grade, prev.activeBab)
+          ? prev.activeBab
+          : 1,
+      }));
+      setPrevTab('kelas');
+      setActiveTab('bab');
+      menuScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    []
+  );
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -119,18 +278,12 @@ export default function App() {
     }, 3400);
   }, []);
 
-  // Keep Web Audio sound enabled state synced & persist progress to localStorage
+  // Keep Web Audio sound enabled state & volume synced & persist progress to localStorage
   useEffect(() => {
     sound3d.setEnabled(progress.soundEnabled);
+    sound3d.setVolume(progress.soundVolume ?? 0.75);
     savePlayerProgress(progress);
   }, [progress]);
-
-  // Show beginner tutorial once automatically for new Grade 1 adventurers in Menu
-  useEffect(() => {
-    if (mode === 'menu' && progress.activeGrade === 1 && !progress.seenTutorial) {
-      setTutorialOpen(true);
-    }
-  }, [mode, progress.activeGrade, progress.seenTutorial]);
 
   const updateProgressWithAchievements = useCallback(
     (updater: (prev: PlayerProgress3D) => PlayerProgress3D) => {
@@ -151,12 +304,12 @@ export default function App() {
   const handleLaunchWorld = useCallback(
     (
       grade: GradeNumber,
-      babOrder: 1 | 2 | 3 | 4,
+      babOrder: BabOrder,
       subjectId?: SubjectId,
       chapterId?: string,
-      regionId?: Grade1RegionId | null
+      regionId?: string | null
     ) => {
-      setTargetRegionId(grade === 1 && regionId ? regionId : null);
+      setTargetRegionId((grade === 1 || grade === 2) && regionId ? regionId : null);
       setProgress((prev) => {
         const safeBab = isBabUnlocked(prev, grade, babOrder) ? babOrder : 1;
 
@@ -164,10 +317,7 @@ export default function App() {
         if (!prev.englishEnabled && targetSubject === 'bahasa-inggris') {
           targetSubject = 'bahasa-indonesia';
         }
-        if (grade === 2 && targetSubject === 'ipas') {
-          targetSubject = 'matematika';
-        }
-        if (grade !== 1 && targetSubject === 'muatan-lokal') {
+        if (grade !== 1 && grade !== 2 && targetSubject === 'muatan-lokal') {
           targetSubject = 'bahasa-indonesia';
         }
 
@@ -213,6 +363,15 @@ export default function App() {
     setProgress((prev) => ({
       ...prev,
       soundEnabled: !prev.soundEnabled,
+    }));
+  }, []);
+
+  const handleChangeSoundVolume = useCallback((volume: number) => {
+    const clamped = Math.min(1, Math.max(0, volume));
+    setProgress((prev) => ({
+      ...prev,
+      soundVolume: clamped,
+      soundEnabled: clamped > 0.01 ? true : prev.soundEnabled,
     }));
   }, []);
 
@@ -271,6 +430,75 @@ export default function App() {
       };
     });
   }, []);
+
+  const handleGrade1CompleteRegion = useCallback(
+    (regionId: Grade1RegionId) => {
+      const norm = normalizeGrade1RegionId(regionId);
+      if (norm === 'taman-bermain') return;
+      let unlockedNextName: string | null = null;
+      let finishedName: string | null = null;
+      updateProgressWithAchievements((prev) => {
+        const existing = prev.grade1CompletedRegions ?? [];
+        if (existing.includes(norm)) return prev;
+        const nextCompleted = [...existing, norm];
+        const discovered = prev.discoveredRegions ?? ['desa-ceria'];
+        const nextDiscovered = discovered.includes(norm)
+          ? discovered
+          : [...discovered, norm];
+        const progAfter = getGrade1RegionProgress(nextCompleted);
+        finishedName =
+          GRADE1_OPEN_WORLD_REGIONS.find((r) => r.id === norm)?.name ?? norm;
+        unlockedNextName = progAfter.allCompleted
+          ? null
+          : progAfter.nextTargetRegion.name;
+        return {
+          ...prev,
+          grade1CompletedRegions: nextCompleted,
+          discoveredRegions: nextDiscovered,
+          coins: prev.coins + 15,
+          xp: prev.xp + 30,
+          score: prev.score + 80,
+        };
+      });
+      if (finishedName) {
+        showToast(
+          unlockedNextName
+            ? `${finishedName} Tuntas! Kawasan ${unlockedNextName} kini terbuka! (+15 Koin)`
+            : `${finishedName} Tuntas! Semua 7 Kawasan Negeri Pelangi selesai! (+15 Koin)`
+        );
+      }
+    },
+    [showToast, updateProgressWithAchievements]
+  );
+
+  const handleGrade1SavePlaygroundResult = useCallback(
+    (
+      gameId: Grade1PlaygroundGameId,
+      stars: number,
+      score: number,
+      coinsEarned: number
+    ) => {
+      updateProgressWithAchievements((prev) => {
+        const prevStars = prev.grade1PlaygroundStars?.[gameId] ?? 0;
+        const prevScore = prev.grade1PlaygroundBestScores?.[gameId] ?? 0;
+        return {
+          ...prev,
+          coins: prev.coins + coinsEarned,
+          xp: prev.xp + stars * 10,
+          score: prev.score + score,
+          grade1PlaygroundStars: {
+            ...(prev.grade1PlaygroundStars ?? {}),
+            [gameId]: Math.max(prevStars, stars),
+          },
+          grade1PlaygroundBestScores: {
+            ...(prev.grade1PlaygroundBestScores ?? {}),
+            [gameId]: Math.max(prevScore, score),
+          },
+        };
+      });
+    },
+    [updateProgressWithAchievements]
+  );
 
   const handleGrade1MarketBalanceChange = useCallback(
     (deltaCoins: number, deltaXp: number) => {
@@ -435,6 +663,20 @@ export default function App() {
         const completedChapters = firstPass
           ? [...prev.completedChapters, chapter.id]
           : prev.completedChapters;
+
+        const targetBabOrder: BabOrder =
+          chapter.grade === prev.activeGrade
+            ? prev.activeBab
+            : ((Math.min(6, Math.max(1, chapter.chapterNumber)) as BabOrder));
+        const babId = `k${chapter.grade}-b${targetBabOrder}`;
+        const completedBabs = prev.completedBabs.includes(babId)
+          ? prev.completedBabs
+          : [...prev.completedBabs, babId];
+        const babScores = {
+          ...prev.babScores,
+          [babId]: Math.max(prev.babScores[babId] ?? 0, scorePct),
+        };
+
         const collectedTreasures = prev.collectedTreasures.includes(chapter.rewardBadge)
           ? prev.collectedTreasures
           : [...prev.collectedTreasures, chapter.rewardBadge];
@@ -452,6 +694,8 @@ export default function App() {
           xp: prev.xp + chapterXp,
           score: prev.score + scorePct * 3,
           completedChapters,
+          completedBabs,
+          babScores,
           chapterScores,
           chapterStars,
           chapterScoreHistory,
@@ -565,6 +809,16 @@ export default function App() {
     showToast('Progres berhasil diatur ulang ke awal.');
   }, [showToast]);
 
+  if (!startupCompleted) {
+    return (
+      <StartupSplashFlow
+        key={launchEpoch}
+        progress={progress}
+        onComplete={handleStartupComplete}
+      />
+    );
+  }
+
   return (
     <div className="w-full h-full relative">
       <OfflineIndicator />
@@ -572,9 +826,9 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl bg-slate-900 text-amber-300 border border-amber-400/50 shadow-2xl text-xs sm:text-sm font-extrabold flex items-center gap-2 pointer-events-none"
+          className="fixed bottom-24 right-4 sm:right-6 z-50 px-4 py-3 rounded-2xl bg-blue-950 text-amber-300 border border-amber-400/60 shadow-2xl text-xs sm:text-sm font-extrabold flex items-center gap-2 pointer-events-none"
         >
-          <Trophy className="w-4 h-4 shrink-0" />
+          <Trophy className="w-4 h-4 shrink-0 text-amber-400" />
           <span>{toast}</span>
         </div>
       )}
@@ -589,11 +843,14 @@ export default function App() {
             setMode('menu');
           }}
           onToggleSound={handleToggleSound}
+          onChangeSoundVolume={handleChangeSoundVolume}
           onCollectRewards={handleCollectRewards}
           onNpcTalked={handleNpcTalked}
           onDiscoverRegion={handleGrade1DiscoverRegion}
           onVisitInterior={handleGrade1VisitInterior}
           onRecordMission={handleGrade1RecordMission}
+          onCompleteGrade1Region={handleGrade1CompleteRegion}
+          onSavePlaygroundResult={handleGrade1SavePlaygroundResult}
           onMarketBalanceChange={handleGrade1MarketBalanceChange}
           onSelectActiveSubject={handleSelectActiveSubject}
           onSelectActiveChapter={handleSelectActiveChapter}
@@ -606,24 +863,25 @@ export default function App() {
           onTriggerGradeUp={handleOpenGradeUp}
         />
       ) : (
-        <div className="w-full h-screen overflow-y-auto bg-gradient-to-b from-amber-50/70 via-sky-50/50 to-emerald-50/60 select-text">
+        <div
+          ref={menuScrollRef}
+          className="w-full h-screen overflow-y-auto bg-gradient-to-b from-sky-200/75 via-sky-50 to-indigo-50/70 select-text"
+        >
           <MenuNav
             activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            onLaunchActiveWorld={() =>
-              handleLaunchWorld(progress.activeGrade, progress.activeBab)
-            }
+            onSelectTab={handleSelectTab}
             progress={progress}
-            onToggleSound={handleToggleSound}
-            onOpenTutorial={() => setTutorialOpen(true)}
           />
 
-          <main className="pb-12">
+          <main className="pb-24 sm:pb-28">
             {activeTab === 'home' && (
               <MenuHomeView
                 progress={progress}
-                onStartPlay={handleLaunchWorld}
-                onNavigateTab={setActiveTab}
+                onStartNew={() => handleSelectTab('kelas')}
+                onContinuePlay={() =>
+                  handleLaunchWorld(progress.activeGrade, progress.activeBab)
+                }
+                onOpenSettings={() => handleOpenProfileSection('pengaturan')}
                 onOpenTutorial={() => setTutorialOpen(true)}
               />
             )}
@@ -631,14 +889,19 @@ export default function App() {
             {activeTab === 'kelas' && (
               <GradeSelect3DView
                 progress={progress}
-                onSelectGradeAndBab={(grade, babOrder) =>
-                  setProgress((prev) => ({
-                    ...prev,
-                    activeGrade: grade,
-                    activeBab: isBabUnlocked(prev, grade, babOrder) ? babOrder : 1,
-                  }))
+                onSelectGrade={handleSelectGradeForBab}
+                onBack={() => handleSelectTab('home')}
+              />
+            )}
+
+            {activeTab === 'bab' && (
+              <BabSelect3DView
+                grade={selectedGradeForBab}
+                progress={progress}
+                onSelectAndPlayBab={(grade, babOrder) =>
+                  handleLaunchWorld(grade, babOrder)
                 }
-                onLaunchWorld={handleLaunchWorld}
+                onBack={() => handleSelectTab('kelas')}
                 onTriggerGradeUp={handleOpenGradeUp}
               />
             )}
@@ -647,10 +910,13 @@ export default function App() {
               <AdventureMap3DView
                 progress={progress}
                 onLaunchWorld={handleLaunchWorld}
+                onBack={() =>
+                  handleSelectTab(prevTab === 'peta' ? 'home' : prevTab)
+                }
               />
             )}
 
-            {activeTab === 'materi' && (
+            {activeTab === 'belajar' && (
               <SubjectsMateriView
                 progress={progress}
                 onSelectReligion={handleSelectReligion}
@@ -661,24 +927,24 @@ export default function App() {
                 onCompleteSubjectExam={handleCompleteSubjectExam}
                 onLaunchWorld={handleLaunchWorld}
                 onTriggerGradeUp={handleOpenGradeUp}
+                onRewardCoins={(coins, xp, msg) => {
+                  handleCollectRewards(coins, coins * 2, xp);
+                  showToast(msg);
+                }}
+                onBack={() =>
+                  handleSelectTab(prevTab === 'belajar' ? 'home' : prevTab)
+                }
               />
-            )}
-
-            {activeTab === 'inventaris' && (
-              <Inventory3DView
-                progress={progress}
-                onBuyAccessory={handleBuyAccessory}
-                onEquipAccessory={handleEquipAccessory}
-              />
-            )}
-
-            {activeTab === 'prestasi' && (
-              <Achievements3DView progress={progress} />
             )}
 
             {activeTab === 'profil' && (
               <PlayerProfile3DView
                 progress={progress}
+                activeSubTab={profileSubTab}
+                onSelectSubTab={(sub) => {
+                  setProfileSubTab(sub);
+                  menuScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                }}
                 onUpdateName={(name) =>
                   setProgress((prev) => ({ ...prev, playerName: name }))
                 }
@@ -689,7 +955,14 @@ export default function App() {
                 onSelectLocalRegion={handleSelectLocalRegion}
                 onToggleEnglish={handleToggleEnglish}
                 onToggleSound={handleToggleSound}
+                onChangeSoundVolume={handleChangeSoundVolume}
                 onResetProgress={handleResetProgress}
+                onBuyAccessory={handleBuyAccessory}
+                onEquipAccessory={handleEquipAccessory}
+                onOpenTutorial={() => setTutorialOpen(true)}
+                onBack={() =>
+                  handleSelectTab(prevTab === 'profil' ? 'home' : prevTab)
+                }
               />
             )}
           </main>

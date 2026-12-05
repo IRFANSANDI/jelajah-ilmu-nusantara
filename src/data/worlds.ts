@@ -1,7 +1,8 @@
 import { GradeLevel, WorldId, WorldThemeConfig } from '../types/game';
 
 export const ASSETS = {
-  heroBanner: '/src/assets/images/hero_nusantara_banner_1794925790189.jpg',
+  heroBanner: '/src/assets/images/gbl_sky_adventure_hero_1795529110766.jpg',
+  heroNusantara: '/src/assets/images/hero_nusantara_banner_1794925790189.jpg',
   avatarBima: '/src/assets/images/char_bima_explorer_1794925790890.jpg',
   avatarSari: '/src/assets/images/char_sari_explorer_1794925790966.jpg',
   backdropForest: '/src/assets/images/world_backdrop_forest_1794925791158.jpg',

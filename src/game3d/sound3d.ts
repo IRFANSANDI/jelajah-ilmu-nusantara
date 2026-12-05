@@ -51,6 +51,7 @@ const INSTRUMENT_SCALE = [
 class Sound3D {
   private ctx: AudioContext | null = null;
   private enabled = true;
+  private volume = 0.75;
   private bgmTimer: number | null = null;
   private activeBgmGrade: GradeAudioId | null = null;
   private activeGrade1Subject: SubjectId | null = null;
@@ -88,6 +89,15 @@ class Sound3D {
 
   public isEnabled(): boolean {
     return this.enabled;
+  }
+
+  public setVolume(vol: number) {
+    if (!Number.isFinite(vol)) return;
+    this.volume = Math.min(1, Math.max(0, vol));
+  }
+
+  public getVolume(): number {
+    return this.volume;
   }
 
   private clearBgmTimer() {
@@ -140,9 +150,11 @@ class Sound3D {
     delay = 0,
     endFreq?: number
   ) {
+    if (this.volume <= 0.001) return;
     const ctx = this.ensureCtx();
     if (!ctx) return;
 
+    const scaledVol = Math.max(0.0015, vol * this.volume * 1.25);
     const t0 = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -153,7 +165,7 @@ class Sound3D {
     }
 
     gain.gain.setValueAtTime(0.001, t0);
-    gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(scaledVol, t0 + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
 
     osc.connect(gain);
@@ -272,6 +284,7 @@ class Sound3D {
       utter.lang = 'en-US';
       utter.rate = 0.88;
       utter.pitch = 1.08;
+      utter.volume = this.volume;
       const voices = window.speechSynthesis.getVoices();
       const enVoice = voices.find((v) => v.lang.toLowerCase().startsWith('en'));
       if (enVoice) utter.voice = enVoice;

@@ -31,26 +31,36 @@ import {
 import {
   BoxCollider,
   CircleCollider,
+  clampToIslandBoundary,
   getBridgeBounds,
-  getGrade2RiverCenterZ,
-  getGrade2RiverHalfWidth,
+  getGrade1RiverCenterX,
+  getGrade1RiverHalfWidth,
   getGrade3RiverCenterX,
   getGrade3RiverHalfWidth,
   getGrade4ChannelCenterX,
   getGrade4ChannelHalfWidth,
-  getIslandRadius,
+  getIslandBoundaryFactor,
+  getPlaygroundAnchor,
+  getPlaygroundAnchorX,
   getRawTerrainHeight,
   getRiverCenterX,
   getRiverHalfWidth,
   getRoadCenterZ,
+  getStationCoords,
   getWalkableHeight,
+  getClimbableSurfaceY,
   isInDeepWater,
   isOnBridge,
   isOnGrade1Pier,
   isOnRoad,
-  ISLAND_RADIUS,
+  pushOutBox2D,
+  resolveColliders2D,
   WATER_LEVEL,
 } from './terrain';
+import {
+  buildLinearRoadExtras,
+  LinearRoadExtrasRuntime,
+} from './linearRoadExtras';
 import { NpcDefinition } from './worldData';
 import { WorldTheme3D } from './curriculumData';
 import {
@@ -64,11 +74,14 @@ import { sound3d } from './sound3d';
 import {
   createInitialGrade1Bag,
   findGrade1RegionAt,
+  getGrade1RegionProgress,
   GRADE1_OPEN_WORLD_REGIONS,
   Grade1BagState,
   Grade1LabKind,
+  Grade1PlaygroundGameId,
   Grade1RegionId,
 } from './grade1SubjectWorlds';
+import { findGrade2RegionAt } from './grade2SubjectWorlds';
 import {
   buildGrade1World,
   createCarriedItemMesh,
@@ -82,7 +95,10 @@ import {
   Grade1InteriorId,
   Grade1InteriorRuntime,
 } from './grade1Interiors';
-import { Grade1DoorTrigger } from './grade1OpenWorldLayout';
+import {
+  Grade1DoorTrigger,
+  Grade1RegionGateVisual,
+} from './grade1OpenWorldLayout';
 import {
   applyCharacterPose,
   CharacterAnimState,
@@ -99,6 +115,7 @@ import {
 } from './grade2World';
 import {
   buildGrade3World,
+  GRADE3_LOCATIONS,
   Grade3ExpState,
   Grade3InteractiveNode,
   Grade3WorldRuntime,
@@ -108,12 +125,31 @@ import {
 import {
   buildGrade4World,
   createCarriedCrystalMesh,
+  GRADE4_LOCATIONS,
   Grade4InteractiveNode,
   Grade4PuzzleState,
   Grade4WorldRuntime,
   loadGrade4PuzzleState,
   saveGrade4PuzzleState,
 } from './grade4World';
+import {
+  buildGrade5World,
+  GRADE5_LOCATIONS,
+  Grade5InteractiveNode,
+  Grade5LabState,
+  Grade5WorldRuntime,
+  loadGrade5LabState,
+  saveGrade5LabState,
+} from './grade5World';
+import {
+  buildGrade6World,
+  GRADE6_LOCATIONS,
+  Grade6InteractiveNode,
+  Grade6TrialState,
+  Grade6WorldRuntime,
+  loadGrade6TrialState,
+  saveGrade6TrialState,
+} from './grade6World';
 
 export interface Grade1WorldContext {
   subjectId: SubjectId;
@@ -121,6 +157,7 @@ export interface Grade1WorldContext {
   religion: ReligionId;
   localRegion: LocalRegionId;
   savedArtworks?: Array<{ id: string; title: string; dataUrl: string }>;
+  completedRegions?: string[];
 }
 
 export interface WorldEngineConfig {
@@ -166,6 +203,13 @@ export interface Grade1WorldEvent {
     | 'swing'
     | 'custom-interact'
     | 'open-lab'
+    | 'open-playground-game'
+    | 'open-classroom-lesson'
+    | 'open-classroom-tool'
+    | 'coop-finished'
+    | 'goal'
+    | 'slide-ride'
+    | 'locked-region'
     | 'predator-alert'
     | 'enter-interior'
     | 'exit-interior'
@@ -180,6 +224,9 @@ export interface Grade1WorldEvent {
   completedPickupId?: string;
   numberPadCount?: number;
   openLabKind?: Grade1LabKind;
+  playgroundGameId?: Grade1PlaygroundGameId;
+  classroomTool?: 'book' | 'raise-hand' | 'pray' | 'ask' | 'note' | 'listen' | 'board';
+  coopNpcId?: string;
   bagState?: Grade1BagState;
   interiorId?: Grade1InteriorId;
   regionId?: Grade1RegionId;
@@ -238,6 +285,42 @@ export interface Grade4WorldEvent {
   carriedCrystalLabel?: string | null;
 }
 
+export interface Grade5NearbyAction {
+  id: string;
+  kind: Grade5InteractiveNode['kind'];
+  bab: number;
+  label: string;
+  dist: number;
+}
+
+export interface Grade5WorldEvent {
+  type: 'lab' | 'open-lab-challenge' | 'open-grade5-exam';
+  bab: number;
+  message: string;
+  rewardCoins: number;
+  rewardScore: number;
+  rewardXp: number;
+  labState: Grade5LabState;
+}
+
+export interface Grade6NearbyAction {
+  id: string;
+  kind: Grade6InteractiveNode['kind'];
+  bab: number;
+  label: string;
+  dist: number;
+}
+
+export interface Grade6WorldEvent {
+  type: 'trial' | 'open-trial' | 'open-grade6-exam';
+  bab: number;
+  message: string;
+  rewardCoins: number;
+  rewardScore: number;
+  rewardXp: number;
+  trialState: Grade6TrialState;
+}
+
 export interface EngineCallbacks {
   onHudTick: (data: {
     motionState: PlayerMotionState;
@@ -251,15 +334,22 @@ export interface EngineCallbacks {
     nearbyGrade2Node?: Grade2NearbyAction | null;
     nearbyGrade3Node?: Grade3NearbyAction | null;
     nearbyGrade4Node?: Grade4NearbyAction | null;
+    nearbyGrade5Node?: Grade5NearbyAction | null;
+    nearbyGrade6Node?: Grade6NearbyAction | null;
     carriedCrystalLabel?: string | null;
     currentRegionId?: Grade1RegionId;
     currentRegionName?: string;
+    nextTargetRegionId?: Grade1RegionId;
+    nextTargetRegionName?: string;
+    nextTargetDist?: number;
+    nextTargetAngle?: number;
     activeInteriorId?: Grade1InteriorId | null;
     activeInteriorName?: string | null;
     isSeated?: boolean;
     activeSeatLabel?: string | null;
     activeSeatContext?: Grade1SeatSpot['locationContext'] | null;
     activePoseState?: CharacterAnimState;
+    activeRideKind?: 'swing' | 'seesaw' | 'carousel' | 'slide' | null;
   }) => void;
   onCollectItem: (item: {
     id: string;
@@ -272,6 +362,8 @@ export interface EngineCallbacks {
   onGrade2Event?: (event: Grade2WorldEvent) => void;
   onGrade3Event?: (event: Grade3WorldEvent) => void;
   onGrade4Event?: (event: Grade4WorldEvent) => void;
+  onGrade5Event?: (event: Grade5WorldEvent) => void;
+  onGrade6Event?: (event: Grade6WorldEvent) => void;
   onOpenNpc: (npc: NpcDefinition) => void;
   onContextLost?: (lost: boolean) => void;
 }
@@ -327,6 +419,10 @@ const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _dummyObj = new THREE.Object3D();
 const _tempColor = new THREE.Color();
+const _tmpVecA = new THREE.Vector3();
+const _tmpVecB = new THREE.Vector3();
+const _tmpQuat = new THREE.Quaternion();
+const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
 export class WorldEngine {
   private container: HTMLElement;
@@ -387,6 +483,8 @@ export class WorldEngine {
   private lastNearbyG2NodeKey: string | null = null;
   private lastNearbyG3NodeKey: string | null = null;
   private lastNearbyG4NodeKey: string | null = null;
+  private lastNearbyG5NodeKey: string | null = null;
+  private lastNearbyG6NodeKey: string | null = null;
   private lastCarriedId: string | null = null;
   private lastMotion: PlayerMotionState = 'Diam';
   private lastRegionId: Grade1RegionId | null = null;
@@ -396,7 +494,7 @@ export class WorldEngine {
   private exteriorGroup = new THREE.Group();
   private outdoorLightsGroup = new THREE.Group();
   private activeInterior: Grade1InteriorRuntime | null = null;
-  private savedExteriorPos = { x: -12, z: 8, yaw: 0.35 };
+  private savedExteriorPos = { x: -112, z: 0.5, yaw: Math.PI * 0.5 };
   private heroPoseKind: 'jump-jack' | 'balance' | 'stretch' | 'march' | null = null;
   private heroPoseTimer = 0;
 
@@ -411,8 +509,48 @@ export class WorldEngine {
   private talkingNpcId: string | null = null;
   private lastSeatedId: string | null = null;
   private lastForcedPose: CharacterAnimState = 'idle';
+  private lastRideKind: 'swing' | 'seesaw' | 'carousel' | 'slide' | null = null;
 
   private grade1Runtime: Grade1WorldRuntime | null = null;
+  private grade1CompletedRegions: string[] = [];
+  private grade1GuideArrow: THREE.Group | null = null;
+  private slideRideAnim: {
+    active: boolean;
+    t: number;
+    climbStart: { x: number; y: number; z: number };
+    climbTop: { x: number; y: number; z: number };
+    start: { x: number; y: number; z: number };
+    end: { x: number; y: number; z: number };
+    coopNpcId?: string;
+  } | null = null;
+  private activeSwingRide: {
+    active: boolean;
+    pumpBoost: number;
+    dismountCooldown: number;
+    coopNpcId?: string;
+  } | null = null;
+  private activeSeesawRide: {
+    active: boolean;
+    angle: number;
+    vel: number;
+    dismountCooldown: number;
+    coopNpcId?: string;
+  } | null = null;
+  private activeCarouselRide: {
+    active: boolean;
+    angle: number;
+    speed: number;
+    dismountCooldown: number;
+  } | null = null;
+  private climbWallAnim: {
+    active: boolean;
+    t: number;
+    start: { x: number; y: number; z: number };
+    top: { x: number; y: number; z: number };
+  } | null = null;
+  private sequenceProgress = 0;
+  private playgroundStarRespawnTimer = 0;
+  private playgroundObstacleResetTimer = 0;
   private grade1Bag: Grade1BagState | null = null;
   private grade1TrashQueue: boolean[] = [];
   private grade1ActionAnimTimer = 0;
@@ -440,6 +578,18 @@ export class WorldEngine {
   private carriedCrystalLabel: string | null = null;
   private carriedCrystalMesh: THREE.Group | null = null;
 
+  // Grade 5 Laboratorium Ilmuwan Muda state
+  private grade5Runtime: Grade5WorldRuntime | null = null;
+  private grade5LabState: Grade5LabState | null = null;
+
+  // Grade 6 Kerajaan Penjaga Ilmu state
+  private grade6Runtime: Grade6WorldRuntime | null = null;
+  private grade6TrialState: Grade6TrialState | null = null;
+
+  // Shared straight-road gates, signposts, park benches & Taman Bermain Ceria for Grades 2–6
+  private linearExtrasRuntime: LinearRoadExtrasRuntime | null = null;
+  private linearSwingBoost = 0;
+
   // Textures & geometries to dispose cleanly
   private disposables: Array<{ dispose: () => void }> = [];
 
@@ -452,15 +602,23 @@ export class WorldEngine {
     this.config = config;
     this.grade = config.theme.grade;
     if (this.grade === 1) {
+      this.grade1CompletedRegions = [...(config.grade1Context?.completedRegions ?? [])];
       this.grade1Bag = createInitialGrade1Bag(
         config.grade1Context?.subjectId ?? 'bahasa-indonesia'
       );
     } else if (this.grade === 2) {
       this.grade2SimState = loadGrade2SimState();
+      this.grade1Bag = createInitialGrade1Bag(
+        config.grade1Context?.subjectId ?? 'matematika'
+      );
     } else if (this.grade === 3) {
       this.grade3ExpState = loadGrade3ExpState();
     } else if (this.grade === 4) {
       this.grade4PuzzleState = loadGrade4PuzzleState();
+    } else if (this.grade === 5) {
+      this.grade5LabState = loadGrade5LabState();
+    } else if (this.grade === 6) {
+      this.grade6TrialState = loadGrade6TrialState();
     }
     this.callbacks = callbacks;
     this.init();
@@ -474,10 +632,8 @@ export class WorldEngine {
   }
 
   private getDefaultSpawn() {
-    if (this.grade === 2) return { x: -10.5, z: 13.5, yaw: Math.PI * 0.5 };
-    if (this.grade === 3) return { x: -15.5, z: 14.0, yaw: 0.4 };
-    if (this.grade === 4) return { x: -14.0, z: 10.0, yaw: 0.3 };
-    return { x: -13.5, z: 4.5, yaw: Math.PI * 0.45 };
+    if (this.grade === 1) return { x: -112, z: 0.5, yaw: Math.PI * 0.5 };
+    return { x: -118, z: getRoadCenterZ(-118, this.grade), yaw: Math.PI * 0.5 };
   }
 
   private detectSoftwareGl(): boolean {
@@ -538,7 +694,8 @@ export class WorldEngine {
     pmrem.dispose();
 
     // Camera
-    this.camera = new THREE.PerspectiveCamera(56, width / height, 0.2, 320);
+    this.camera = new THREE.PerspectiveCamera(56, width / height, 0.2, 420);
+    this.camDist = 11.2;
 
     // 3-Point Outdoor Lighting Rig (Tailored per Grade 1..6 atmosphere)
     this.scene.add(this.exteriorGroup);
@@ -551,7 +708,7 @@ export class WorldEngine {
     this.sunLight.position.set(28, 42, 22);
     this.sunLight.castShadow = !this.isSoftwareGl;
     this.sunLight.shadow.mapSize.set(1024, 1024);
-    const d = 32;
+    const d = 38;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -577,6 +734,10 @@ export class WorldEngine {
     this.buildCreatures();
     this.buildAmbientMotes();
     this.buildSkyClouds();
+    if (this.grade === 1) {
+      this.buildGrade1GuideArrow();
+      this.updateGrade1RegionProgress(this.grade1CompletedRegions);
+    }
 
     // Place hero grounded at active chapter zone spawn
     const sp = this.config.chapterMission?.spawnPoint ?? this.getDefaultSpawn();
@@ -612,11 +773,12 @@ export class WorldEngine {
     const grassTex = createGrassDetailTexture(maxAniso);
     this.disposables.push(grassTex);
 
-    // 1. Vertex-colored Island Terrain Mesh
-    const size = this.grade === 1 ? 244 : 164;
-    const segs = this.grade === 1 ? 148 : 128;
-    const islandRad = getIslandRadius(this.grade);
-    const terrainGeo = new THREE.PlaneGeometry(size, size, segs, segs);
+    // 1. Vertex-colored Oblong Island Terrain Mesh (shared straight East-West layout for Grades 1–6)
+    const sizeX = 340;
+    const sizeZ = 190;
+    const segsX = 190;
+    const segsZ = 110;
+    const terrainGeo = new THREE.PlaneGeometry(sizeX, sizeZ, segsX, segsZ);
     terrainGeo.rotateX(-Math.PI / 2);
 
     const posAttr = terrainGeo.attributes.position;
@@ -628,18 +790,34 @@ export class WorldEngine {
       const y = getRawTerrainHeight(x, z, this.grade);
       posAttr.setY(i, y);
 
-      const dist = Math.hypot(x, z);
       const nearRiver =
-        this.grade === 2
-          ? Math.abs(z - getGrade2RiverCenterZ(x)) < getGrade2RiverHalfWidth(x) + 1.4
+        this.grade === 1
+          ? Math.abs(x - getGrade1RiverCenterX(z)) < getGrade1RiverHalfWidth(z) + 1.4
           : this.grade === 3
-          ? Math.abs(x - getGrade3RiverCenterX(z)) < getGrade3RiverHalfWidth(z) + 1.4
+          ? Math.abs(x - getGrade3RiverCenterX(z)) < getGrade3RiverHalfWidth(z) + 1.4 ||
+            (Math.abs(x + 82) < 3.4 && Math.abs(z - getRoadCenterZ(-82, 3)) < 30) ||
+            Math.hypot(x - 44, z - (getRoadCenterZ(44, 3) - 21)) < 5.2 ||
+            Math.hypot((x - 54) / 14, (z - 28) / 9) < 1.04
           : this.grade === 4
-          ? Math.abs(x - getGrade4ChannelCenterX(z)) < getGrade4ChannelHalfWidth(z) + 1.4
-          : Math.abs(x - getRiverCenterX(z)) < getRiverHalfWidth(z) + 1.4;
-      const inBeachSand = this.grade === 1 && x > 30 && z > 28 && y < 1.3;
+          ? Math.abs(x - getGrade4ChannelCenterX(z)) < getGrade4ChannelHalfWidth(z) + 1.4 ||
+            Math.hypot((x - 86) / 13, (z - 25) / 8.5) < 1.04
+          : this.grade === 6
+          ? Math.abs(x - getRiverCenterX(z, 6)) < getRiverHalfWidth(z, 6) + 1.4 ||
+            Math.hypot((x - 21) / 11, (z + 21) / 8) < 1.04 ||
+            Math.hypot((x - 21) / 11, (z - 22) / 8) < 1.04
+          : Math.abs(x - getRiverCenterX(z, this.grade)) < getRiverHalfWidth(z, this.grade) + 1.4;
+      const boundaryFactor =
+        this.grade === 1
+          ? Math.hypot(x / 145, z / 64)
+          : getIslandBoundaryFactor(x, z, this.grade);
+      const inBeachSand =
+        this.grade === 1
+          ? (x >= 31 && x <= 57 && z > 10 && y < 1.35) || boundaryFactor > 0.87
+          : (this.grade === 4 && x >= -128 && x <= -100 && z > 10 && y < 1.35) ||
+            boundaryFactor > 0.87;
+      const isOuterShore = boundaryFactor > 0.89;
 
-      if (y < 0.05 || dist > islandRad - 7 || inBeachSand) {
+      if (y < 0.05 || isOuterShore || inBeachSand) {
         // Sandy shoreline, beach cove & riverbed
         _tempColor.setHex(nearRiver ? 0xc2a378 : 0xfde68a);
       } else if (isOnRoad(x, z, this.grade)) {
@@ -679,8 +857,9 @@ export class WorldEngine {
     this.exteriorGroup.add(terrainMesh);
 
     // 2. Expansive Ocean & River Water Surface (extends to horizon)
-    const waterSize = this.grade === 1 ? 560 : 480;
-    const waterGeo = new THREE.PlaneGeometry(waterSize, waterSize, 48, 48);
+    const waterW = 680;
+    const waterH = 460;
+    const waterGeo = new THREE.PlaneGeometry(waterW, waterH, 48, 48);
     waterGeo.rotateX(-Math.PI / 2);
     this.disposables.push(waterGeo);
 
@@ -711,15 +890,26 @@ export class WorldEngine {
     const isGrade2 = this.grade === 2;
     const isGrade3 = this.grade === 3;
     const isGrade4 = this.grade === 4;
+    const isGrade5 = this.grade === 5;
+    const isGrade6 = this.grade === 6;
 
     if (isGrade2) {
-      // Grade 2 Desa Ceria builds its own East-West river bridge, 8 village/farm locations & Taman Geometri
-      const g2 = buildGrade2World(this.scene, woodTex, roofTex, maxAniso);
+      // Grade 2 Desa Ceria builds its own East-West river bridge, 8 village/farm locations, enterable buildings & Taman Geometri
+      const g2 = buildGrade2World(
+        this.exteriorGroup,
+        woodTex,
+        roofTex,
+        maxAniso,
+        this.config.grade1Context
+      );
       this.grade2Runtime = g2;
       this.disposables.push(...g2.disposables);
       this.boxColliders.push(...g2.boxColliders);
       this.circleColliders.push(...g2.circleColliders);
       this.syncGrade2Visuals();
+      if (this.config.grade1Context?.savedArtworks?.length) {
+        this.updateGrade1Easels(this.config.grade1Context.savedArtworks);
+      }
     } else if (isGrade3) {
       // Grade 3 Hutan Misteri builds its jungle river bridge, waterfall, cave, lab & Kuil Pengetahuan
       const g3 = buildGrade3World(this.scene, woodTex, roofTex);
@@ -755,88 +945,82 @@ export class WorldEngine {
       this.scene.add(lm.group);
       this.landmarkParts.push(...lm.animatedParts);
       this.circleColliders.push({ x: lmPos.x, z: lmPos.z, radius: lm.colliderRadius });
+    } else if (isGrade5) {
+      // Grade 5 Laboratorium Ilmuwan Muda: dedicated 8-station scientific island + windmill observatory
+      const g5 = buildGrade5World(
+        this.exteriorGroup,
+        woodTex,
+        roofTex,
+        maxAniso,
+        this.grade5LabState!
+      );
+      this.grade5Runtime = g5;
+      this.disposables.push(...g5.disposables);
+      this.boxColliders.push(...g5.boxColliders);
+      this.circleColliders.push(...g5.circleColliders);
+
+      const lm = createThemedLandmark(5, woodTex, roofTex);
+      const lmPos = this.config.theme.landmarkPos;
+      lm.group.position.set(lmPos.x, getRawTerrainHeight(lmPos.x, lmPos.z, 5) - 0.1, lmPos.z);
+      lm.group.rotation.y = lmPos.rotY;
+      this.exteriorGroup.add(lm.group);
+      this.landmarkParts.push(...lm.animatedParts);
+      this.circleColliders.push({ x: lmPos.x, z: lmPos.z, radius: lm.colliderRadius });
+    } else if (isGrade6) {
+      // Grade 6 Kerajaan Penjaga Ilmu: dedicated Solar System Orrery, Circle Monument, Royal Trials + Gapura Pendopo
+      const g6 = buildGrade6World(
+        this.exteriorGroup,
+        woodTex,
+        roofTex,
+        maxAniso,
+        this.grade6TrialState!
+      );
+      this.grade6Runtime = g6;
+      this.disposables.push(...g6.disposables);
+      this.boxColliders.push(...g6.boxColliders);
+      this.circleColliders.push(...g6.circleColliders);
+
+      const lm = createThemedLandmark(6, woodTex, roofTex);
+      const lmPos = this.config.theme.landmarkPos;
+      lm.group.position.set(lmPos.x, getRawTerrainHeight(lmPos.x, lmPos.z, 6) - 0.1, lmPos.z);
+      lm.group.rotation.y = lmPos.rotY;
+      this.exteriorGroup.add(lm.group);
+      this.landmarkParts.push(...lm.animatedParts);
+      this.circleColliders.push({ x: lmPos.x, z: lmPos.z, radius: lm.colliderRadius });
     } else {
-      // 1. Wooden Bridge across the river (Grades 1, 5–6)
+      // Grade 1 Negeri Pelangi
       const bridgeDef = getBridgeBounds(this.grade);
       const bridge = createWoodenBridge(woodTex);
       bridge.position.set(bridgeDef.centerX, 0, bridgeDef.centerZ);
       this.exteriorGroup.add(bridge);
 
-      // 2. Grade-Specific Architecture Buildings along the village & hilltop
-      const g1Subject = this.config.grade1Context?.subjectId ?? 'bahasa-indonesia';
-      const wallBase = this.config.theme.houseWallHex;
-      const houseConfigs = isGrade1
-        ? g1Subject === 'bahasa-indonesia'
-          ? [
-              // Bahasa Indonesia keeps the two eastern pondok houses while western village houses
-              // become bespoke Rumah Huruf & Perpustakaan inside buildGrade1World()
-              { x: 24.5, z: -24.5, rotY: -0.65, wall: 0xe0f2fe },
-              { x: 20.5, z: 12.0, rotY: -2.4, wall: wallBase },
-            ]
-          : []
-        : [
-            { x: -15.5, z: -4.2, rotY: 0.15, wall: wallBase },
-            { x: -21.5, z: 7.5, rotY: 2.5, wall: wallBase },
-            { x: 24.5, z: -24.5, rotY: -0.65, wall: 0xe0f2fe },
-            { x: 20.5, z: 12.0, rotY: -2.4, wall: wallBase },
-          ];
-
-      houseConfigs.forEach((hc) => {
-        const house = createGradeBuilding(
-          this.config.theme.grade,
-          woodTex,
-          roofTex,
-          hc.wall
-        );
-        const gy = getRawTerrainHeight(hc.x, hc.z, this.grade);
-        house.position.set(hc.x, gy - 0.12, hc.z);
-        house.rotation.y = hc.rotY;
-        this.exteriorGroup.add(house);
-
-        // Register solid box collider around building body
-        this.boxColliders.push({
-          minX: hc.x - 3.3,
-          maxX: hc.x + 3.3,
-          minZ: hc.z - 2.9,
-          maxZ: hc.z + 2.9,
-        });
-      });
-
-      if (isGrade1) {
-        const g1 = buildGrade1World(
-          this.exteriorGroup,
-          woodTex,
-          roofTex,
-          maxAniso,
-          this.config.grade1Context
-        );
-        this.grade1Runtime = g1;
-        this.disposables.push(...g1.disposables);
-        this.boxColliders.push(...g1.boxColliders);
-        this.circleColliders.push(...g1.circleColliders);
-        if (this.config.grade1Context?.savedArtworks?.length) {
-          this.updateGrade1Easels(this.config.grade1Context.savedArtworks);
-        }
+      const g1 = buildGrade1World(
+        this.exteriorGroup,
+        woodTex,
+        roofTex,
+        maxAniso,
+        this.config.grade1Context
+      );
+      this.grade1Runtime = g1;
+      this.disposables.push(...g1.disposables);
+      this.boxColliders.push(...g1.boxColliders);
+      this.circleColliders.push(...g1.circleColliders);
+      if (this.config.grade1Context?.savedArtworks?.length) {
+        this.updateGrade1Easels(this.config.grade1Context.savedArtworks);
       }
+    }
 
-      // 2B. Unique World Landmark per Grade (1 Bahasa Indo, 5–6)
-      if (!isGrade1 || g1Subject === 'bahasa-indonesia') {
-        const lm = createThemedLandmark(this.config.theme.grade, woodTex, roofTex);
-        const lmPos = this.config.theme.landmarkPos;
-        lm.group.position.set(
-          lmPos.x,
-          getRawTerrainHeight(lmPos.x, lmPos.z, this.grade) - 0.1,
-          lmPos.z
-        );
-        lm.group.rotation.y = lmPos.rotY;
-        this.exteriorGroup.add(lm.group);
-        this.landmarkParts.push(...lm.animatedParts);
-        this.circleColliders.push({
-          x: lmPos.x,
-          z: lmPos.z,
-          radius: lm.colliderRadius,
-        });
-      }
+    // Add unified BAB 1–8 road arches, directional signposts, park benches & Taman Bermain Ceria for Grades 2–6
+    if (this.grade >= 2 && this.grade <= 6) {
+      const linearExtras = buildLinearRoadExtras(
+        this.grade as 2 | 3 | 4 | 5 | 6,
+        maxAniso
+      );
+      this.linearExtrasRuntime = linearExtras;
+      this.exteriorGroup.add(linearExtras.root);
+      this.disposables.push(...linearExtras.disposables);
+      this.boxColliders.push(...linearExtras.boxColliders);
+      this.circleColliders.push(...linearExtras.circleColliders);
     }
 
     // 2C. Chapter-Specific Zone Banner Arch & Micro-Decor Props
@@ -869,71 +1053,92 @@ export class WorldEngine {
       });
     }
 
-    // 3. Village Signposts along roads (Grades 1, 5–6)
-    if (!isGrade2 && !isGrade3 && !isGrade4) {
-      const signCoords = [
-        { x: -5.5, z: 3.4, rotY: 0.4 },
-        { x: 1.5, z: -1.5, rotY: -0.2 },
-      ];
-      signCoords.forEach((sc) => {
-        const postGroup = new THREE.Group();
-        const post = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.1, 0.12, 2.0, 8),
-          new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 })
-        );
-        post.position.y = 1.0;
-        post.castShadow = true;
-        const board = new THREE.Mesh(
-          new THREE.BoxGeometry(1.1, 0.55, 0.12),
-          new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 })
-        );
-        board.position.y = 1.65;
-        board.castShadow = true;
-        postGroup.add(post, board);
-        postGroup.position.set(sc.x, getRawTerrainHeight(sc.x, sc.z, this.grade), sc.z);
-        postGroup.rotation.y = sc.rotY;
-        this.exteriorGroup.add(postGroup);
-        this.circleColliders.push({ x: sc.x, z: sc.z, radius: 0.4 });
-      });
-    }
-
-    // 4. Grade-Specific Trees & Flora around island (avoiding road, river, and houses)
+    // 4. Grade-Specific Trees & Flora around island (avoiding road, river, hubs & stations)
+    const pgAnchor = getPlaygroundAnchor(this.grade);
+    const pgX = pgAnchor.x;
+    const stationCoords = getStationCoords(this.grade);
     const treePositions: Array<{ x: number; z: number; variant: number; scale: number }> = [
-      { x: -24, z: -12, variant: 0, scale: 1.05 },
-      { x: -30, z: -2, variant: 1, scale: 1.0 },
-      { x: -28, z: 14, variant: 1, scale: 0.95 },
-      { x: -16, z: 16, variant: 0, scale: 1.0 },
-      { x: -4, z: -14, variant: 0, scale: 1.1 },
-      { x: -19, z: -24, variant: 1, scale: 1.05 },
-      { x: -8, z: -30, variant: 0, scale: 1.0 },
-      { x: -35, z: -22, variant: 1, scale: 1.15 },
-      { x: 0, z: 22, variant: 1, scale: 1.0 },
-      { x: 18, z: 21, variant: 0, scale: 1.05 },
-      { x: 30, z: 10, variant: 0, scale: 1.0 },
-      { x: 36, z: 24, variant: 1, scale: 1.1 },
-      { x: 36, z: -10, variant: 0, scale: 1.1 },
-      { x: 38, z: -28, variant: 1, scale: 1.15 },
-      { x: 20, z: -32, variant: 1, scale: 0.95 },
-      { x: -6, z: 32, variant: 1, scale: 1.05 },
-      { x: -38, z: 4, variant: 0, scale: 1.0 },
-      { x: 42, z: 2, variant: 1, scale: 1.05 },
+      { x: -132, z: -24, variant: 0, scale: 1.1 },
+      { x: -130, z: 24, variant: 1, scale: 1.05 },
+      { x: -98, z: -28, variant: 1, scale: 1.05 },
+      { x: -96, z: 26, variant: 0, scale: 1.0 },
+      { x: -64, z: -28, variant: 0, scale: 1.1 },
+      { x: -62, z: 28, variant: 1, scale: 1.05 },
+      { x: -28, z: -32, variant: 1, scale: 1.1 },
+      { x: -48, z: 34, variant: 0, scale: 1.0 },
+      { x: 6, z: 34, variant: 1, scale: 1.05 },
+      { x: -12, z: -28, variant: 0, scale: 1.15 },
+      { x: 10, z: -28, variant: 1, scale: 1.1 },
+      { x: 12, z: 24, variant: 0, scale: 1.05 },
+      { x: 30, z: -28, variant: 1, scale: 1.0 },
+      { x: 56, z: -28, variant: 0, scale: 1.05 },
+      { x: 58, z: 28, variant: 1, scale: 1.0 },
+      { x: 94, z: -28, variant: 0, scale: 1.1 },
+      { x: 96, z: 28, variant: 1, scale: 1.05 },
+      { x: 130, z: -24, variant: 0, scale: 1.15 },
+      { x: 132, z: 22, variant: 1, scale: 1.05 },
     ];
 
+    const isDecorBlocked = (x: number, z: number) => {
+      if (isGrade1) {
+        if (Math.abs(z) < 5.6) return true;
+        const riverX = getGrade1RiverCenterX(z);
+        if (Math.abs(x - riverX) < 6.2) return true;
+        if (Math.hypot(x - pgX, z - 28) < 22) return true; // Taman Bermain Ceria
+        if (Math.abs(x - pgX) < 5.2 && z >= 0 && z <= 32) return true; // Taman Bermain spur
+        if (x > 29 && x < 58 && z > 6) return true; // Pantai cove
+        for (const reg of GRADE1_OPEN_WORLD_REGIONS) {
+          if (Math.hypot(x - reg.spawnX, z - reg.spawnZ) < 18.5) return true;
+        }
+        return false;
+      }
+
+      const roadZ = getRoadCenterZ(x, this.grade);
+      if (Math.abs(z - roadZ) < 6.0) return true;
+      if (getIslandBoundaryFactor(x, z, this.grade) > 0.85) return true;
+      const riverX =
+        this.grade === 3
+          ? getGrade3RiverCenterX(z)
+          : this.grade === 4
+          ? getGrade4ChannelCenterX(z)
+          : getRiverCenterX(z, this.grade);
+      if (Math.abs(x - riverX) < (this.grade === 4 ? 8.4 : 6.4)) return true;
+      if (Math.hypot(x - pgAnchor.x, z - pgAnchor.z) < 21.5) return true;
+      const pgRoadZ = getRoadCenterZ(pgAnchor.x, this.grade);
+      if (
+        Math.abs(x - pgAnchor.x) < 5.2 &&
+        z >= Math.min(pgRoadZ, pgAnchor.z) - 2 &&
+        z <= Math.max(pgRoadZ, pgAnchor.z) + 2
+      ) {
+        return true;
+      }
+      if (
+        stationCoords.some(
+          (st) => Math.abs(x - st.x) < 14.5 && Math.abs(z - st.z) < 21.5
+        )
+      ) {
+        return true;
+      }
+      if (isGrade3) {
+        const wfZ = getRoadCenterZ(44, 3) - 21;
+        if (Math.hypot(x - 44, z - wfZ) < 11) return true;
+        if (Math.hypot((x - 54) / 15, (z - 28) / 10) < 1.05) return true;
+        if (Math.abs(x + 82) < 5.5 && Math.abs(z - getRoadCenterZ(-82, 3)) < 32) return true;
+      }
+      if (isGrade4) {
+        if (Math.abs(x + 82) < 16 && Math.abs(z - (getRoadCenterZ(-82, 4) - 14)) < 16) return true;
+        if (x >= -128 && x <= -100 && z > 10) return true;
+        if (Math.hypot((x - 86) / 14, (z - 25) / 9.5) < 1.05) return true;
+      }
+      if (isGrade6) {
+        if (Math.hypot((x - 21) / 12, (z + 21) / 9) < 1.05) return true;
+        if (Math.hypot((x - 21) / 12, (z - 22) / 9) < 1.05) return true;
+      }
+      return false;
+    };
+
     treePositions.forEach((tp) => {
-      // Clear sunny lawn & open-world landmarks for Grade 1 (including Laboratorium Ilmuwan Muda at 28,22)
-      if (this.grade === 1 && ((tp.x === -16 && tp.z === 16) || (tp.x === -30 && tp.z === -2) || (tp.x === 42 && tp.z === 2))) return;
-      if (this.grade === 1 && Math.hypot(tp.x - 28, tp.z - 22) < 9.5) return;
-      // Clear Desa Ceria village & farm zone for Grade 2
-      if (isGrade2 && Math.abs(tp.x) < 33 && tp.z > -38 && tp.z < 28) return;
-      // Clear Grade 3 Gua, Desa, Kuil & Lab zones
-      if (isGrade3 && Math.hypot(tp.x + 16, tp.z - 14) < 7) return;
-      if (isGrade3 && Math.hypot(tp.x + 22, tp.z + 27) < 7) return;
-      if (isGrade3 && Math.hypot(tp.x - 22, tp.z - 26) < 8) return;
-      // Clear Grade 4 Labirin Angka, Hutan Pola, Gua Kristal, Menara & Istana arenas
-      if (isGrade4 && Math.abs(tp.x + 22) < 12 && Math.abs(tp.z + 18) < 12) return;
-      if (isGrade4 && Math.hypot(tp.x - 20, tp.z - 16) < 9) return;
-      if (isGrade4 && Math.hypot(tp.x - 25, tp.z + 2) < 8) return;
-      if (isGrade4 && Math.hypot(tp.x - 32, tp.z + 26) < 9) return;
+      if (isDecorBlocked(tp.x, tp.z)) return;
       if (isInDeepWater(tp.x, tp.z, this.grade) || isOnRoad(tp.x, tp.z, this.grade)) return;
       const tree = createGradeTree(this.config.theme.grade, tp.variant, tp.scale);
       tree.position.set(tp.x, getRawTerrainHeight(tp.x, tp.z, this.grade) - 0.1, tp.z);
@@ -946,24 +1151,21 @@ export class WorldEngine {
       });
     });
 
-    // 5. Instanced Grass Tufts (160) & Coastal Rocks (45)
+    // 5. Instanced Grass Tufts & Coastal Rocks
     const tuftGeo = new THREE.ConeGeometry(0.18, 0.55, 5);
     tuftGeo.translate(0, 0.275, 0);
     const tuftMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.85 });
-    const tuftCount = 160;
+    const tuftCount = 220;
     const grassInstances = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftCount);
     this.disposables.push(tuftGeo, tuftMat);
 
     let gPlaced = 0;
-    for (let i = 0; i < 400 && gPlaced < tuftCount; i++) {
+    for (let i = 0; i < 720 && gPlaced < tuftCount; i++) {
       const angle = i * 2.39996;
-      const rad = 6 + ((i * 19.7) % (this.grade === 1 ? 70 : 46));
-      const gx = Math.cos(angle) * rad;
-      const gz = Math.sin(angle) * rad;
+      const gx = ((i * 73) % 268) - 134;
+      const gz = ((i * 41) % 96) - 48;
       const gy = getRawTerrainHeight(gx, gz, this.grade);
-      if (gy < 0.25 || isOnRoad(gx, gz, this.grade)) continue;
-      if (isGrade2 && Math.abs(gx) < 30 && gz > -36 && gz < 26) continue;
-      if (isGrade4 && Math.abs(gx + 22) < 10 && Math.abs(gz + 18) < 10) continue;
+      if (gy < 0.25 || isOnRoad(gx, gz, this.grade) || isDecorBlocked(gx, gz)) continue;
 
       _dummyObj.position.set(gx, gy - 0.05, gz);
       _dummyObj.rotation.set(0, angle, 0);
@@ -985,31 +1187,18 @@ export class WorldEngine {
     // Coastal & Hill Boulders
     const rockGeo = new THREE.DodecahedronGeometry(0.95, 0);
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-    const rockCount = 42;
+    const rockCount = 56;
     const rockInstances = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
     rockInstances.castShadow = !this.isSoftwareGl;
     rockInstances.receiveShadow = true;
     this.disposables.push(rockGeo, rockMat);
 
     let rPlaced = 0;
-    for (let i = 0; i < 120 && rPlaced < rockCount; i++) {
-      const a = (i / 42) * Math.PI * 2 + 0.3;
-      const rad = i % 3 === 0 ? 18 + (i % 24) : (this.grade === 1 ? 80 : 54) + (i % 10);
-      const rx = Math.cos(a) * rad;
-      const rz = Math.sin(a) * rad;
-      if (isOnRoad(rx, rz, this.grade)) continue;
-      if (isGrade2) {
-        if (Math.abs(rz - getGrade2RiverCenterZ(rx)) < 4.8) continue;
-        if (Math.abs(rx) < 33 && rz > -38 && rz < 28) continue;
-      } else if (isGrade3) {
-        if (Math.abs(rx - getGrade3RiverCenterX(rz)) < 4.8) continue;
-        if (Math.hypot(rx - 22, rz - 25) < 9) continue;
-      } else if (isGrade4) {
-        if (Math.abs(rx - getGrade4ChannelCenterX(rz)) < 5.5) continue;
-        if (Math.abs(rx + 22) < 11 && Math.abs(rz + 18) < 11) continue;
-      } else {
-        if (Math.abs(rx - getRiverCenterX(rz)) < 4.5) continue;
-      }
+    for (let i = 0; i < 240 && rPlaced < rockCount; i++) {
+      const a = (i / rockCount) * Math.PI * 2 + 0.3;
+      const rx = Math.cos(a) * (95 + (i % 40));
+      const rz = Math.sin(a) * (42 + (i % 16));
+      if (isOnRoad(rx, rz, this.grade) || isDecorBlocked(rx, rz)) continue;
       const ry = getRawTerrainHeight(rx, rz, this.grade);
       if (ry < -1.0) continue;
 
@@ -1024,9 +1213,13 @@ export class WorldEngine {
       rockInstances.setColorAt(rPlaced, _tempColor);
       rPlaced++;
 
-      if (s > 0.8) {
-        this.circleColliders.push({ x: rx, z: rz, radius: s * 0.85 });
-      }
+      this.circleColliders.push({
+        x: rx,
+        z: rz,
+        radius: s * 0.92,
+        topY: ry + s * 0.78,
+        climbable: s < 1.05,
+      });
     }
     rockInstances.count = rPlaced;
     rockInstances.instanceMatrix.needsUpdate = true;
@@ -1080,21 +1273,32 @@ export class WorldEngine {
     const baseList =
       this.config.chapterMission?.chapterNpcsOverrides ?? this.config.theme.npcs;
     const npcList =
-      grade === 1 && !this.config.chapterMission?.chapterNpcsOverrides
-        ? [...baseList, ...(this.grade1Runtime?.openWorldNpcs ?? [])]
+      (grade === 1 || grade === 2) && !this.config.chapterMission?.chapterNpcsOverrides
+        ? [
+            ...baseList,
+            ...(this.grade1Runtime?.openWorldNpcs ?? this.grade2Runtime?.extraNpcs ?? []),
+          ]
         : baseList;
     npcList.forEach((def) => {
-      const rig = createCartoonCharacter(def.colors, {
-        grade,
-        hasBackpack: false,
-        hasHat: Boolean(def.colors.hat),
-        isNpc: true,
-        npcRoleStyle: def.roleStyle,
-      });
+      const existingSeesawBuddy =
+        def.id === 'g1-pg-budi'
+          ? this.grade1Runtime?.playground?.seesaw?.buddyRig
+          : undefined;
+      const rig =
+        existingSeesawBuddy ??
+        createCartoonCharacter(def.colors, {
+          grade,
+          hasBackpack: false,
+          hasHat: Boolean(def.colors.hat),
+          isNpc: true,
+          npcRoleStyle: def.roleStyle,
+        });
       const y = getWalkableHeight(def.x, def.z, this.grade);
-      rig.root.position.set(def.x, y, def.z);
-      rig.root.rotation.y = def.facingY;
-      this.exteriorGroup.add(rig.root);
+      if (!existingSeesawBuddy) {
+        rig.root.position.set(def.x, y, def.z);
+        rig.root.rotation.y = def.facingY;
+        this.exteriorGroup.add(rig.root);
+      }
 
       this.npcs.push({ def, rig });
       this.circleColliders.push({ x: def.x, z: def.z, radius: 0.55 });
@@ -1163,40 +1367,8 @@ export class WorldEngine {
   private buildCreatures() {
     const grade = this.config.theme.grade;
     const spots =
-      grade === 2
+      grade === 1
         ? [
-            [-28, 22],
-            [28, 16],
-            [-32, -12],
-            [32, -14],
-            [18, 28],
-            [-18, 28],
-            [26, -29],
-            [-32, -29],
-          ]
-        : grade === 3
-        ? [
-            [-14, 18],
-            [-22, -8],
-            [-28, 16],
-            [14, -10],
-            [24, 10],
-            [16, 22],
-            [-14, -22],
-            [-28, -18],
-          ]
-        : grade === 4
-        ? [
-            [-12, 16],
-            [-28, 12],
-            [-10, -10],
-            [-30, 26],
-            [16, 10],
-            [28, 12],
-            [24, -14],
-            [16, -29],
-          ]
-        : [
             [-9, 10],
             [-18, -8],
             [-25, 12],
@@ -1205,10 +1377,21 @@ export class WorldEngine {
             [27, -17],
             [-6, -21],
             [4, 18],
+          ]
+        : [
+            [-100, getRoadCenterZ(-100, grade) - 14],
+            [-68, getRoadCenterZ(-68, grade) + 13],
+            [-36, getRoadCenterZ(-36, grade) - 14],
+            [-12, getRoadCenterZ(-12, grade) + 13],
+            [36, getRoadCenterZ(36, grade) - 14],
+            [56, getRoadCenterZ(56, grade) + 13],
+            [80, getRoadCenterZ(80, grade) - 14],
+            [106, getRoadCenterZ(106, grade) + 13],
           ];
     spots.forEach(([cx, cz], idx) => {
+      if (grade >= 2 && isInDeepWater(cx, cz, grade)) return;
       const creature = createGradeCreature(grade, idx, cx, cz);
-      if (grade === 2 || grade === 3 || grade === 4) {
+      if (grade >= 2) {
         creature.baseY = getRawTerrainHeight(cx, cz, grade);
         creature.group.position.y = creature.baseY;
       }
@@ -1240,6 +1423,52 @@ export class WorldEngine {
     this.exteriorGroup.add(this.ambientMotes);
   }
 
+  private buildGrade1GuideArrow() {
+    const grp = new THREE.Group();
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 0.55, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.45,
+        roughness: 0.28,
+      })
+    );
+    cone.rotation.x = Math.PI / 2;
+    cone.position.z = 0.22;
+    const tail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.12, 0.35),
+      new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.35,
+        roughness: 0.3,
+      })
+    );
+    tail.position.z = -0.14;
+    grp.add(cone, tail);
+    this.scene.add(grp);
+    this.grade1GuideArrow = grp;
+  }
+
+  public updateGrade1RegionProgress(completedRegions: string[]) {
+    this.grade1CompletedRegions = [...completedRegions];
+    if (this.grade !== 1 || !this.grade1Runtime?.regionGates) return;
+    const prog = getGrade1RegionProgress(this.grade1CompletedRegions);
+    this.grade1Runtime.regionGates.forEach((gate: Grade1RegionGateVisual) => {
+      const done = prog.completedSet.has(gate.regionId);
+      const unlocked = prog.unlockedSet.has(gate.regionId);
+      const hex = done ? 0x10b981 : unlocked ? 0x0284c7 : 0x94a3b8;
+      const orbHex = done ? 0x34d399 : unlocked ? 0xfbbf24 : 0x64748b;
+      (gate.leftPillar.material as THREE.MeshStandardMaterial).color.setHex(hex);
+      (gate.rightPillar.material as THREE.MeshStandardMaterial).color.setHex(hex);
+      const orbMat = gate.beaconOrb.material as THREE.MeshStandardMaterial;
+      orbMat.color.setHex(orbHex);
+      orbMat.emissive.setHex(done ? 0x059669 : unlocked ? 0xd97706 : 0x334155);
+      (gate.ringMesh.material as THREE.MeshBasicMaterial).color.setHex(hex);
+    });
+  }
+
   private buildSkyClouds() {
     const cloudMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -1252,7 +1481,7 @@ export class WorldEngine {
     for (let c = 0; c < 10; c++) {
       const cloud = new THREE.Group();
       const angle = (c / 10) * Math.PI * 2;
-      const dist = (this.grade === 1 ? 122 : 85) + (c % 3) * 20;
+      const dist = 122 + (c % 3) * 20;
       cloud.position.set(
         Math.cos(angle) * dist,
         28 + (c % 4) * 5,
@@ -1319,6 +1548,18 @@ export class WorldEngine {
 
   public triggerJump() {
     if (this.paused) return;
+    if (this.activeSwingRide?.active) {
+      this.dismountSwingRide();
+      return;
+    }
+    if (this.activeSeesawRide?.active) {
+      this.dismountSeesawRide();
+      return;
+    }
+    if (this.activeCarouselRide?.active) {
+      this.dismountCarouselRide();
+      return;
+    }
     if (this.activeSeat) {
       this.standUpFromSeat();
       return;
@@ -1338,6 +1579,8 @@ export class WorldEngine {
     const g2Node = this.findNearestGrade2Node();
     const g3Node = this.findNearestGrade3Node();
     const g4Node = this.findNearestGrade4Node();
+    const g5Node = this.findNearestGrade5Node();
+    const g6Node = this.findNearestGrade6Node();
     const nearStation = this.findNearestStation();
     const nearNpc = this.findNearestNpc();
 
@@ -1345,6 +1588,8 @@ export class WorldEngine {
     const dG2 = g2Node ? Math.hypot(g2Node.x - this.playerPos.x, g2Node.z - this.playerPos.z) : 999;
     const dG3 = g3Node ? Math.hypot(g3Node.x - this.playerPos.x, g3Node.z - this.playerPos.z) : 999;
     const dG4 = g4Node ? Math.hypot(g4Node.x - this.playerPos.x, g4Node.z - this.playerPos.z) : 999;
+    const dG5 = g5Node ? Math.hypot(g5Node.x - this.playerPos.x, g5Node.z - this.playerPos.z) : 999;
+    const dG6 = g6Node ? Math.hypot(g6Node.x - this.playerPos.x, g6Node.z - this.playerPos.z) : 999;
     const dStation = nearStation
       ? Math.hypot(nearStation.x - this.playerPos.x, nearStation.z - this.playerPos.z)
       : 999;
@@ -1352,7 +1597,7 @@ export class WorldEngine {
       ? Math.hypot(nearNpc.def.x - this.playerPos.x, nearNpc.def.z - this.playerPos.z)
       : 999;
 
-    if (g1Action && dG1 <= dStation && dG1 <= dNpc) {
+    if (g1Action && dG1 <= dG2 && dG1 <= dStation && dG1 <= dNpc) {
       this.executeGrade1Action(g1Action);
       return;
     }
@@ -1372,6 +1617,16 @@ export class WorldEngine {
       return;
     }
 
+    if (g5Node && dG5 <= dStation && dG5 <= dNpc) {
+      this.interactGrade5Node(g5Node);
+      return;
+    }
+
+    if (g6Node && dG6 <= dStation && dG6 <= dNpc) {
+      this.interactGrade6Node(g6Node);
+      return;
+    }
+
     if (nearStation) {
       if (dStation <= dNpc || !nearNpc) {
         if (nearStation.def.actionType === 'push') {
@@ -1386,6 +1641,9 @@ export class WorldEngine {
     if (nearNpc) {
       sound3d.playNpcTalk();
       this.talkingNpcId = nearNpc.def.id;
+      const faceNpcYaw = Math.atan2(nearNpc.def.x - this.playerPos.x, nearNpc.def.z - this.playerPos.z);
+      this.playerYaw = faceNpcYaw;
+      this.hero.root.rotation.y = faceNpcYaw;
       this.triggerPlayerPose('listening', 4.0);
       this.callbacks.onOpenNpc(nearNpc.def);
     }
@@ -1394,18 +1652,23 @@ export class WorldEngine {
   public resetCameraBehindPlayer() {
     this.camYaw = -this.playerYaw;
     this.camPitch = 0.42;
-    this.camDist = 9.5;
+    this.camDist = 11.2;
   }
 
   public teleportTo(x: number, z: number, yaw = 0) {
     this.activeSeat = null;
+    this.activeSwingRide = null;
+    this.activeSeesawRide = null;
+    this.activeCarouselRide = null;
+    this.hero.bodyGroup.rotation.x = 0;
     this.playerForcedAnim = null;
     this.playerForcedTimer = 0;
+    this.slideRideAnim = null;
     if (this.activeInterior) {
       this.disposeActiveInterior();
       this.exteriorGroup.visible = true;
       this.outdoorLightsGroup.visible = true;
-      this.camDist = 9.5;
+      this.camDist = 11.2;
       this.camPitch = 0.42;
     }
     this.playerPos.set(
@@ -1424,8 +1687,29 @@ export class WorldEngine {
   }
 
   public teleportToRegion(regionId: Grade1RegionId) {
+    if (this.grade !== 1 && regionId === 'taman-bermain') {
+      const pg = getPlaygroundAnchor(this.grade);
+      this.teleportTo(pg.x, pg.z - 6.5, 0);
+      sound3d.playScroll();
+      return;
+    }
     const reg = GRADE1_OPEN_WORLD_REGIONS.find((r) => r.id === regionId);
     if (!reg) return;
+    if (this.grade === 1 && reg.id !== 'taman-bermain') {
+      const prog = getGrade1RegionProgress(this.grade1CompletedRegions);
+      if (!prog.unlockedSet.has(reg.id)) {
+        sound3d.playAlertCue();
+        this.callbacks.onGrade1Event?.({
+          type: 'locked-region',
+          regionId: reg.id,
+          message: `Kawasan ${reg.name} masih terkunci! Selesaikan ${prog.nextTargetRegion.name} dulu ya.`,
+          rewardCoins: 0,
+          rewardScore: 0,
+          rewardXp: 0,
+        });
+        return;
+      }
+    }
     this.teleportTo(reg.spawnX, reg.spawnZ, reg.yaw);
     sound3d.playScroll();
   }
@@ -1464,8 +1748,6 @@ export class WorldEngine {
     const seatGroundY = this.activeInterior
       ? 0
       : getWalkableHeight(seat.x, seat.z, this.grade, this.isBridgePassable());
-    this.playerPos.set(seat.x, seatGroundY, seat.z);
-    this.playerYaw = seat.facingYaw;
     this.playerVelY = 0;
     this.onGround = true;
 
@@ -1485,9 +1767,9 @@ export class WorldEngine {
         seat.locationContext === 'prayer'
           ? `Duduk tenang di ${seat.label}. Gunakan tombol pose untuk Berdoa atau Mendengarkan.`
           : `Duduk nyaman di ${seat.label}! Pilih pose Baca Buku, Tulis, Angkat Tangan, atau gerak WASD untuk berdiri.`,
-      rewardCoins: 2,
-      rewardScore: 15,
-      rewardXp: 5,
+      rewardCoins: this.grade === 2 ? 0 : 2,
+      rewardScore: this.grade === 2 ? 0 : 15,
+      rewardXp: this.grade === 2 ? 0 : 5,
     });
   }
 
@@ -1495,7 +1777,10 @@ export class WorldEngine {
     if (this.activeSeat) return true;
     const seats = this.activeInterior
       ? this.activeInterior.seats
-      : (this.grade1Runtime?.exteriorSeats ?? []);
+      : [
+          ...(this.grade1Runtime?.exteriorSeats ?? this.grade2Runtime?.exteriorSeats ?? []),
+          ...(this.linearExtrasRuntime?.exteriorSeats ?? []),
+        ];
     let best: Grade1SeatSpot | null = null;
     let bestD = 2.6;
     for (const s of seats) {
@@ -1520,12 +1805,12 @@ export class WorldEngine {
     this.playerForcedTimer = 0;
     this.standingUpTimer = 0.28;
 
-    // Gently step forward/side slightly clear of the chair front so collider does not clip
-    const stepDist = seat.style === 'cushion' ? 0.35 : 0.42;
+    // Step cleanly clear of the chair/desk without clipping inside seat or table colliders
+    const stepDist = seat.style === 'cushion' ? 0.55 : 0.68;
     const stepYaw = seat.style === 'chair' && seat.hasDesk ? seat.facingYaw + Math.PI : seat.facingYaw;
-    const candX = this.playerPos.x + Math.sin(stepYaw) * stepDist;
-    const candZ = this.playerPos.z + Math.cos(stepYaw) * stepDist;
-    const [rx, rz] = this.resolveCollisions(candX, candZ);
+    const candX = seat.x + Math.sin(stepYaw) * stepDist;
+    const candZ = seat.z + Math.cos(stepYaw) * stepDist;
+    const [rx, rz] = this.resolveCollisions(candX, candZ, seat.id);
     this.playerPos.x = rx;
     this.playerPos.z = rz;
     sound3d.playCoin();
@@ -1535,6 +1820,107 @@ export class WorldEngine {
       rewardCoins: 0,
       rewardScore: 0,
       rewardXp: 0,
+    });
+  }
+
+  public triggerNpcPose(npcId: string, state: CharacterAnimState, duration = 2.6) {
+    this.npcAnimOverrides.set(npcId, { state, timer: duration });
+  }
+
+  public getActivePlaygroundRideKind(): 'swing' | 'seesaw' | 'carousel' | 'slide' | null {
+    if (this.activeSeesawRide?.active) return 'seesaw';
+    if (this.activeSwingRide?.active) return 'swing';
+    if (this.activeCarouselRide?.active) return 'carousel';
+    if (this.slideRideAnim?.active) return 'slide';
+    return null;
+  }
+
+  public dismountActiveRide() {
+    if (this.activeSeesawRide?.active) this.dismountSeesawRide();
+    else if (this.activeSwingRide?.active) this.dismountSwingRide();
+    else if (this.activeCarouselRide?.active) this.dismountCarouselRide();
+  }
+
+  public startCoopSeesaw(buddyNpcId = 'g1-pg-budi') {
+    const pg = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    if (!pg?.seesaw || this.activeInterior) return;
+    this.activeSeat = null;
+    this.activeSwingRide = null;
+    this.activeCarouselRide = null;
+    this.activeSeesawRide = {
+      active: true,
+      angle: -0.24,
+      vel: 1.65,
+      dismountCooldown: 0.45,
+      coopNpcId: buddyNpcId,
+    };
+    this.playerForcedAnim = 'sitting';
+    this.playerForcedTimer = 120;
+    sound3d.playCoin();
+    this.spawnDustBurst(pg.seesaw.x, pg.seesaw.y + 0.8, pg.seesaw.z, 8, 0xfacc15);
+    this.callbacks.onGrade1Event?.({
+      type: 'custom-interact',
+      message: 'Ayo main jungkat-jungkit berdua bersama Budi! Tekan W/S untuk berjungkat, Lompat/Turun untuk selesai.',
+      rewardCoins: 5,
+      rewardScore: 25,
+      rewardXp: 8,
+    });
+  }
+
+  public startCoopSwing(buddyNpcId = 'g1-pg-nadia') {
+    const pg = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    if (!pg?.swingPos || this.activeInterior) return;
+    this.activeSeat = null;
+    this.activeSeesawRide = null;
+    this.activeCarouselRide = null;
+    this.activeSwingRide = {
+      active: true,
+      pumpBoost: 0.48,
+      dismountCooldown: 0.45,
+      coopNpcId: buddyNpcId,
+    };
+    if (this.grade1Runtime) this.grade1Runtime.swingBoost = 0.48;
+    else this.linearSwingBoost = 0.48;
+    this.playerForcedAnim = 'swinging';
+    this.playerForcedTimer = 120;
+    this.npcAnimOverrides.set(buddyNpcId, { state: 'clapping', timer: 12.0 });
+    sound3d.playCoin();
+    this.callbacks.onGrade1Event?.({
+      type: 'swing',
+      message: 'Nadia mengayunkanmu di Ayunan Pelangi! Tekan W untuk mengayun tinggi, Lompat/Turun untuk bergantian.',
+      rewardCoins: 5,
+      rewardScore: 25,
+      rewardXp: 8,
+    });
+  }
+
+  public startCoopSlide(buddyNpcId = 'g1-pg-tono') {
+    const pg = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    if (!pg?.slideStart || !pg?.slideEnd || this.activeInterior) return;
+    this.activeSeat = null;
+    this.activeSwingRide = null;
+    this.activeSeesawRide = null;
+    this.activeCarouselRide = null;
+    this.slideRideAnim = {
+      active: true,
+      t: 0,
+      climbStart: pg.slideClimbStart ? { ...pg.slideClimbStart } : { ...pg.slideStart },
+      climbTop: pg.slideClimbTop ? { ...pg.slideClimbTop } : { ...pg.slideStart },
+      start: { ...pg.slideStart },
+      end: { ...pg.slideEnd },
+      coopNpcId: buddyNpcId,
+    };
+    this.playerForcedAnim = 'climbing';
+    this.playerForcedTimer = 3.0;
+    this.npcAnimOverrides.set(buddyNpcId, { state: 'clapping', timer: 4.5 });
+    sound3d.playJump();
+    this.spawnDustBurst(pg.slideStart.x, pg.slideStart.y, pg.slideStart.z, 7, 0xfbbf24);
+    this.callbacks.onGrade1Event?.({
+      type: 'slide-ride',
+      message: 'Tono menghitung 1-2-3! Kamu memanjat tangga dan meluncur bersama di Perosotan Ceria!',
+      rewardCoins: 5,
+      rewardScore: 25,
+      rewardXp: 8,
     });
   }
 
@@ -1557,6 +1943,16 @@ export class WorldEngine {
       this.playerForcedAnim = null;
       this.playerForcedTimer = 0;
     }
+  }
+
+  public openNpcById(npcId: string): boolean {
+    const ext = this.npcs.find((n) => n.def.id === npcId);
+    const intl = this.activeInterior?.npcEntries.find((n) => n.def.id === npcId);
+    const target = ext ?? intl;
+    if (!target) return false;
+    this.talkingNpcId = target.def.id;
+    this.callbacks.onOpenNpc(target.def);
+    return true;
   }
 
   public resetGrade1Activities() {
@@ -1630,9 +2026,37 @@ export class WorldEngine {
   }
 
   public enterInterior(interiorId: Grade1InteriorId, customReturn?: { x: number; z: number; yaw: number }) {
-    if (this.grade !== 1) return;
+    if (this.grade < 1 || this.grade > 6) return;
     if (this.activeSeat) this.activeSeat = null;
-    const doorTrigger = this.grade1Runtime?.doorTriggers.find((d) => d.id === interiorId);
+    this.activeSwingRide = null;
+    this.activeSeesawRide = null;
+    this.activeCarouselRide = null;
+    this.hero.bodyGroup.rotation.x = 0;
+    const doorTrigger = (
+      this.grade1Runtime?.doorTriggers ??
+      this.grade2Runtime?.doorTriggers ??
+      this.linearExtrasRuntime?.doorTriggers
+    )?.find((d) => d.id === interiorId);
+    if (
+      this.grade === 1 &&
+      interiorId !== 'sekolah-nusantara' &&
+      doorTrigger?.regionId &&
+      doorTrigger.regionId !== 'taman-bermain'
+    ) {
+      const prog = getGrade1RegionProgress(this.grade1CompletedRegions);
+      if (!prog.unlockedSet.has(doorTrigger.regionId)) {
+        sound3d.playAlertCue();
+        this.callbacks.onGrade1Event?.({
+          type: 'locked-region',
+          regionId: doorTrigger.regionId,
+          message: `Pintu terkunci! Selesaikan ${prog.nextTargetRegion.name} dulu untuk masuk.`,
+          rewardCoins: 0,
+          rewardScore: 0,
+          rewardXp: 0,
+        });
+        return;
+      }
+    }
     if (customReturn) {
       this.savedExteriorPos = customReturn;
     } else if (doorTrigger) {
@@ -1655,7 +2079,8 @@ export class WorldEngine {
       interiorId,
       this.config.grade1Context?.religion ?? 'islam',
       this.config.grade1Context?.savedArtworks ?? [],
-      maxAniso
+      maxAniso,
+      (Math.min(6, Math.max(1, this.grade)) as 1 | 2 | 3 | 4 | 5 | 6)
     );
     this.activeInterior = interior;
     this.exteriorGroup.visible = false;
@@ -1680,11 +2105,31 @@ export class WorldEngine {
     this.callbacks.onGrade1Event?.({
       type: 'enter-interior',
       interiorId,
+      regionId: doorTrigger?.regionId,
       message: `Masuk ke ${interior.title}! (${interior.subtitle})`,
       rewardCoins: 5,
       rewardScore: 25,
       rewardXp: 8,
     });
+  }
+
+  public goToSchoolClassroom() {
+    if (!this.activeInterior || this.activeInterior.id !== 'sekolah-nusantara') {
+      this.enterInterior('sekolah-nusantara');
+    }
+    if (this.activeInterior && this.activeInterior.id === 'sekolah-nusantara') {
+      this.activeSeat = null;
+      this.playerPos.set(0.15, 0, -1.25);
+      this.playerYaw = Math.PI;
+      this.playerVelY = 0;
+      this.onGround = true;
+      this.hero.root.position.copy(this.playerPos);
+      this.hero.root.rotation.y = this.playerYaw;
+      this.camYaw = -this.playerYaw;
+      this.camPitch = 0.4;
+      this.camDist = 6.2;
+      this.updateCamera(1);
+    }
   }
 
   public exitInterior() {
@@ -1698,7 +2143,7 @@ export class WorldEngine {
     this.scene.background = new THREE.Color(this.config.theme.skyHex);
     this.scene.fog = new THREE.FogExp2(this.config.theme.fogHex, this.config.theme.fogDensity);
 
-    this.camDist = 9.5;
+    this.camDist = 11.2;
     this.camPitch = 0.42;
     this.teleportTo(this.savedExteriorPos.x, this.savedExteriorPos.z, this.savedExteriorPos.yaw);
     this.playerForcedAnim = 'opening-door';
@@ -1970,6 +2415,86 @@ export class WorldEngine {
     return structuredClone(puz);
   }
 
+  public getGrade5LabState(): Grade5LabState | null {
+    return this.grade5LabState ? structuredClone(this.grade5LabState) : null;
+  }
+
+  public markGrade5ChallengeSolved(bab: number): Grade5LabState | null {
+    const lab = this.grade5LabState;
+    if (!lab) return null;
+    if (!lab.challengesSolved.includes(bab)) {
+      lab.challengesSolved.push(bab);
+    }
+    const beacon = this.grade5Runtime?.beaconByBab.get(bab);
+    if (beacon) {
+      const mat = beacon.material as THREE.MeshStandardMaterial;
+      mat.color.setHex(0xfacc15);
+      mat.emissive.setHex(0xd97706);
+    }
+    saveGrade5LabState(lab);
+    sound3d.playMissionComplete();
+    this.spawnDustBurst(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, 12, 0xfacc15);
+    const snapshot = structuredClone(lab);
+    this.callbacks.onGrade5Event?.({
+      type: 'lab',
+      bab,
+      message: `Eksperimen Laboratorium Bab ${bab} berhasil diselesaikan! (+20 Koin · +30 XP)`,
+      rewardCoins: 20,
+      rewardScore: 120,
+      rewardXp: 30,
+      labState: snapshot,
+    });
+    return snapshot;
+  }
+
+  public markGrade5AltarCompleted(): Grade5LabState | null {
+    const lab = this.grade5LabState;
+    if (!lab) return null;
+    lab.altarCompleted = true;
+    saveGrade5LabState(lab);
+    return structuredClone(lab);
+  }
+
+  public getGrade6TrialState(): Grade6TrialState | null {
+    return this.grade6TrialState ? structuredClone(this.grade6TrialState) : null;
+  }
+
+  public markGrade6TrialSolved(bab: number): Grade6TrialState | null {
+    const tr = this.grade6TrialState;
+    if (!tr) return null;
+    if (!tr.trialsSolved.includes(bab)) {
+      tr.trialsSolved.push(bab);
+    }
+    const beacon = this.grade6Runtime?.beaconByBab.get(bab);
+    if (beacon) {
+      const mat = beacon.material as THREE.MeshStandardMaterial;
+      mat.color.setHex(0xfacc15);
+      mat.emissive.setHex(0xd97706);
+    }
+    saveGrade6TrialState(tr);
+    sound3d.playMissionComplete();
+    this.spawnDustBurst(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, 12, 0xfbbf24);
+    const snapshot = structuredClone(tr);
+    this.callbacks.onGrade6Event?.({
+      type: 'trial',
+      bab,
+      message: `Ujian Cendekia Bab ${bab} Kerajaan Penjaga Ilmu tuntas! (+25 Koin · +35 XP)`,
+      rewardCoins: 25,
+      rewardScore: 140,
+      rewardXp: 35,
+      trialState: snapshot,
+    });
+    return snapshot;
+  }
+
+  public markGrade6ThroneCompleted(): Grade6TrialState | null {
+    const tr = this.grade6TrialState;
+    if (!tr) return null;
+    tr.throneCompleted = true;
+    saveGrade6TrialState(tr);
+    return structuredClone(tr);
+  }
+
   public respawnToVillage() {
     this.activeSeat = null;
     this.playerForcedAnim = null;
@@ -2075,6 +2600,7 @@ export class WorldEngine {
   ) {
     const targets = [
       ...(this.grade1Runtime?.easelTargets ?? []),
+      ...(this.grade2Runtime?.easelTargets ?? []),
       ...(this.activeInterior?.easelTargets ?? []),
     ];
     if (targets.length === 0 || artworks.length === 0) return;
@@ -2099,7 +2625,9 @@ export class WorldEngine {
 
   private findNearestGrade1Action(): Grade1NearbyAction | null {
     const rt = this.grade1Runtime;
-    if (!rt) return null;
+    const g2 = this.grade2Runtime;
+    const lx = this.linearExtrasRuntime;
+    if (!rt && !g2 && !lx) return null;
 
     if (this.activeSeat) {
       return {
@@ -2142,7 +2670,14 @@ export class WorldEngine {
           bestIntNode = node;
         }
       }
-      if (bestSeat && bestSeatDist <= bestIntDist) {
+      let bestIntNpcDist = 999;
+      for (const npc of this.activeInterior.npcEntries) {
+        const d = Math.hypot(npc.def.x - this.playerPos.x, npc.def.z - this.playerPos.z);
+        if (d < 3.0 && d < bestIntNpcDist) {
+          bestIntNpcDist = d;
+        }
+      }
+      if (bestSeat && bestSeatDist <= bestIntDist && bestSeatDist <= bestIntNpcDist) {
         return {
           kind: 'sit-seat',
           label: `Duduk · ${bestSeat.label}`,
@@ -2150,7 +2685,7 @@ export class WorldEngine {
           targetId: bestSeat.id,
         };
       }
-      if (bestIntNode) {
+      if (bestIntNode && bestIntDist < bestIntNpcDist) {
         return {
           kind: 'custom-node',
           label: bestIntNode.label,
@@ -2161,10 +2696,11 @@ export class WorldEngine {
       return null;
     }
 
-    // 0B. Exterior Door Triggers for Enterable Buildings
+    // 0B. Exterior Door Triggers for Enterable Buildings (Grades 1–6)
+    const doorList = rt?.doorTriggers ?? g2?.doorTriggers ?? lx?.doorTriggers ?? [];
     let bestDoor: Grade1DoorTrigger | null = null;
     let bestDoorDist = 999;
-    for (const door of rt.doorTriggers) {
+    for (const door of doorList) {
       const d = Math.hypot(door.entryX - this.playerPos.x, door.entryZ - this.playerPos.z);
       if (d < door.radius && d < bestDoorDist) {
         bestDoorDist = d;
@@ -2180,10 +2716,14 @@ export class WorldEngine {
       };
     }
 
-    // 0C. Exterior Park Benches & Outdoor Seats
+    // 0C. Exterior Park Benches & Outdoor Seats (Grades 1–6)
+    const extSeats = [
+      ...(rt?.exteriorSeats ?? g2?.exteriorSeats ?? []),
+      ...(lx?.exteriorSeats ?? []),
+    ];
     let bestExtSeat: Grade1SeatSpot | null = null;
     let bestExtSeatDist = 2.05;
-    for (const seat of rt.exteriorSeats) {
+    for (const seat of extSeats) {
       const d = Math.hypot(seat.x - this.playerPos.x, seat.z - this.playerPos.z);
       if (d < bestExtSeatDist) {
         bestExtSeatDist = d;
@@ -2191,10 +2731,14 @@ export class WorldEngine {
       }
     }
 
-    // 1. Custom 9-world & 8-region interactive nodes
+    // 1. Custom interactive nodes (Grade 1 9-world, Grade 2 extra stations, OR Taman Bermain nodes across Grades 2–6)
+    const extCustomNodes = [
+      ...(rt?.interactiveNodes ?? g2?.customNodes ?? []),
+      ...(lx?.interactiveNodes ?? []),
+    ];
     let bestCustom: Grade1InteractiveNode | null = null;
     let bestCustomDist = 999;
-    for (const node of rt.interactiveNodes) {
+    for (const node of extCustomNodes) {
       if (node.category === 'trash-item' && node.completed) continue;
       const d = Math.hypot(node.x - this.playerPos.x, node.z - this.playerPos.z);
       if (d < node.radius && d < bestCustomDist) {
@@ -2218,6 +2762,50 @@ export class WorldEngine {
         targetId: bestCustom.id,
       };
     }
+
+    if (this.activeSwingRide?.active) {
+      return {
+        kind: 'swing',
+        label: 'Ayun Lebih Tinggi! (Lompat = Turun)',
+        dist: 0.1,
+      };
+    }
+
+    if (this.activeSeesawRide?.active) {
+      return {
+        kind: 'custom-node',
+        label: 'Dorong Jungkat-Jungkit! (Lompat = Turun)',
+        dist: 0.1,
+        targetId: 'pg-seesaw-ride',
+      };
+    }
+
+    if (this.activeCarouselRide?.active) {
+      return {
+        kind: 'custom-node',
+        label: 'Putar Lebih Cepat! (Lompat = Turun)',
+        dist: 0.1,
+        targetId: 'pg-carousel-ride',
+      };
+    }
+
+    // 4. Playground Swing interactive boost (fallback if node not registered)
+    const swingPos = rt?.swingPos ?? lx?.playground.swingPos;
+    if (swingPos) {
+      const dSwing = Math.hypot(
+        swingPos.x - this.playerPos.x,
+        swingPos.z - this.playerPos.z
+      );
+      if (dSwing < 3.0) {
+        return {
+          kind: 'swing',
+          label: 'Naik Ayunan Pelangi',
+          dist: dSwing,
+        };
+      }
+    }
+
+    if (!rt) return null;
 
     // 2. If carrying a Bahasa Indonesia pickup item and near its matching pedestal -> Use
     if (this.carriedItem) {
@@ -2253,21 +2841,6 @@ export class WorldEngine {
         dist: bestPickupDist,
         targetId: bestPickup.id,
       };
-    }
-
-    // 4. Playground Swing interactive boost (only when Playground exists)
-    if (rt.swingPos) {
-      const dSwing = Math.hypot(
-        rt.swingPos.x - this.playerPos.x,
-        rt.swingPos.z - this.playerPos.z
-      );
-      if (dSwing < 3.0) {
-        return {
-          kind: 'swing',
-          label: 'Dorong Ayunan',
-          dist: dSwing,
-        };
-      }
     }
 
     return null;
@@ -2355,11 +2928,453 @@ export class WorldEngine {
     });
   }
 
+  private dismountSwingRide() {
+    if (!this.activeSwingRide) return;
+    const coopId = this.activeSwingRide.coopNpcId;
+    const pg = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    this.activeSwingRide = null;
+    this.playerForcedAnim = null;
+    this.playerForcedTimer = 0;
+    this.hero.bodyGroup.rotation.x = 0;
+    if (pg?.swingPos) {
+      const [rx, rz] = this.resolveCollisions(pg.swingPos.x, pg.swingPos.z + 2.3);
+      this.playerPos.x = rx;
+      this.playerPos.z = rz;
+      this.playerPos.y = getWalkableHeight(rx, rz, this.grade, this.isBridgePassable());
+    }
+    this.playerVelY = 3.5;
+    this.onGround = false;
+    sound3d.playJump();
+    if (coopId) {
+      this.npcAnimOverrides.set(coopId, { state: 'celebrating', timer: 3.2 });
+      this.callbacks.onGrade1Event?.({
+        type: 'coop-finished',
+        coopNpcId: coopId,
+        message: 'Seru sekali bermain ayunan bersama Nadia! Sekarang giliran Nadia ya!',
+        rewardCoins: 6,
+        rewardScore: 30,
+        rewardXp: 10,
+      });
+    }
+  }
+
+  private dismountSeesawRide() {
+    if (!this.activeSeesawRide) return;
+    const coopId = this.activeSeesawRide.coopNpcId ?? 'g1-pg-budi';
+    const pg = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    this.activeSeesawRide = null;
+    this.playerForcedAnim = null;
+    this.playerForcedTimer = 0;
+    this.hero.bodyGroup.rotation.x = 0;
+    if (pg?.seesaw) {
+      const [rx, rz] = this.resolveCollisions(pg.seesaw.x - 1.6, pg.seesaw.z + 1.6);
+      this.playerPos.x = rx;
+      this.playerPos.z = rz;
+      this.playerPos.y = getWalkableHeight(rx, rz, this.grade, this.isBridgePassable());
+    }
+    this.playerVelY = 3.2;
+    this.onGround = false;
+    sound3d.playJump();
+    if (this.grade === 1 && coopId) {
+      this.npcAnimOverrides.set(coopId, { state: 'celebrating', timer: 3.5 });
+      this.callbacks.onGrade1Event?.({
+        type: 'coop-finished',
+        coopNpcId: coopId,
+        message: 'Budi: "Seru sekali main jungkat-jungkit bersamamu! Terima kasih ya!"',
+        rewardCoins: 8,
+        rewardScore: 40,
+        rewardXp: 12,
+      });
+    }
+  }
+
+  private dismountCarouselRide() {
+    if (!this.activeCarouselRide) return;
+    const pg = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    this.activeCarouselRide = null;
+    this.playerForcedAnim = null;
+    this.playerForcedTimer = 0;
+    this.hero.bodyGroup.rotation.x = 0;
+    if (pg?.carousel) {
+      const dx = this.playerPos.x - pg.carousel.x;
+      const dz = this.playerPos.z - pg.carousel.z;
+      const len = Math.hypot(dx, dz);
+      const outR = pg.carousel.radius + 0.85;
+      const outX = len > 0.05 ? pg.carousel.x + (dx / len) * outR : pg.carousel.x;
+      const outZ = len > 0.05 ? pg.carousel.z + (dz / len) * outR : pg.carousel.z + outR;
+      const [rx, rz] = this.resolveCollisions(outX, outZ);
+      this.playerPos.x = rx;
+      this.playerPos.z = rz;
+      this.playerPos.y = getWalkableHeight(rx, rz, this.grade, this.isBridgePassable());
+    }
+    this.playerVelY = 3.2;
+    this.onGround = false;
+    sound3d.playJump();
+  }
+
   private executeCustomGrade1Node(node: Grade1InteractiveNode) {
+    if (node.classroomTool) {
+      if (node.classroomTool === 'book') this.triggerPlayerPose('reading', 8.0);
+      else if (node.classroomTool === 'note') this.triggerPlayerPose('writing', 8.0);
+      else if (node.classroomTool === 'pray') this.triggerPlayerPose('praying', 6.0);
+      else if (node.classroomTool === 'raise-hand') this.triggerPlayerPose('raising-hand', 4.5);
+      sound3d.playScroll();
+      this.callbacks.onGrade1Event?.({
+        type: 'open-classroom-tool',
+        classroomTool: node.classroomTool,
+        message: node.detailText,
+        rewardCoins: 2,
+        rewardScore: 10,
+        rewardXp: 5,
+      });
+      return;
+    }
+    const pg = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    if (node.category === 'swing-ride' && pg) {
+      if (this.activeSwingRide?.active) {
+        if (this.grade1Runtime) this.grade1Runtime.swingBoost = Math.min(0.75, this.grade1Runtime.swingBoost + 0.35);
+        else this.linearSwingBoost = Math.min(0.75, this.linearSwingBoost + 0.35);
+        sound3d.playCoin();
+        return;
+      }
+      this.activeSeat = null;
+      this.activeSeesawRide = null;
+      this.activeSwingRide = { active: true, pumpBoost: 0.45, dismountCooldown: 0.35, coopNpcId: 'g1-pg-nadia' };
+      if (this.grade1Runtime) this.grade1Runtime.swingBoost = 0.45;
+      else this.linearSwingBoost = 0.45;
+      this.playerForcedAnim = 'swinging';
+      this.playerForcedTimer = 60;
+      sound3d.playCoin();
+      this.callbacks.onGrade1Event?.({
+        type: 'swing',
+        message: 'Asyik! Duduk di Ayunan Pelangi! Tekan W/Aksi untuk berayun tinggi, Lompat untuk turun.',
+        rewardCoins: 3,
+        rewardScore: 15,
+        rewardXp: 5,
+      });
+      return;
+    }
+
+    if (node.category === 'seesaw-ride' && pg?.seesaw) {
+      if (this.activeSeesawRide?.active) {
+        this.activeSeesawRide.vel += this.activeSeesawRide.angle > 0 ? -1.4 : 1.4;
+        sound3d.playCoin();
+        return;
+      }
+      this.activeSeat = null;
+      this.activeSwingRide = null;
+      this.activeSeesawRide = { active: true, angle: -0.22, vel: 1.5, dismountCooldown: 0.35, coopNpcId: 'g1-pg-budi' };
+      this.playerForcedAnim = 'sitting';
+      this.playerForcedTimer = 60;
+      sound3d.playCoin();
+      this.callbacks.onGrade1Event?.({
+        type: 'custom-interact',
+        message: 'Seru! Main jungkat-jungkit bersama Budi! Tekan W/S untuk berjungkat, Lompat untuk turun.',
+        rewardCoins: 3,
+        rewardScore: 15,
+        rewardXp: 5,
+      });
+      return;
+    }
+
+    if (node.category === 'slide-ride' && pg?.slideStart && pg?.slideEnd) {
+      this.activeSeat = null;
+      this.activeSwingRide = null;
+      this.activeSeesawRide = null;
+      this.slideRideAnim = {
+        active: true,
+        t: 0,
+        climbStart: pg.slideClimbStart ? { ...pg.slideClimbStart } : { ...pg.slideStart },
+        climbTop: pg.slideClimbTop ? { ...pg.slideClimbTop } : { ...pg.slideStart },
+        start: { ...pg.slideStart },
+        end: { ...pg.slideEnd },
+      };
+      this.playerForcedAnim = 'climbing';
+      this.playerForcedTimer = 2.8;
+      sound3d.playJump();
+      this.spawnDustBurst(pg.slideStart.x, pg.slideStart.y, pg.slideStart.z, 7, 0xfbbf24);
+      this.callbacks.onGrade1Event?.({
+        type: 'slide-ride',
+        message: 'Memanjat tangga perosotan lalu meluncur seru!',
+        rewardCoins: 3,
+        rewardScore: 20,
+        rewardXp: 5,
+      });
+      return;
+    }
+
+    if (node.category === 'soccer-ball' && pg?.soccerBall) {
+      const ball = pg.soccerBall;
+      const dx = ball.x - this.playerPos.x;
+      const dz = ball.z - this.playerPos.z;
+      const len = Math.max(0.01, Math.hypot(dx, dz));
+      ball.vx = (dx / len) * 9.5;
+      ball.vz = (dz / len) * 9.5;
+      sound3d.playLand();
+      this.spawnDustBurst(ball.x, ball.y, ball.z, 5, 0xffffff);
+      this.callbacks.onGrade1Event?.({
+        type: 'custom-interact',
+        message: 'Tendang bola ke gawang mini!',
+        rewardCoins: 0,
+        rewardScore: 0,
+        rewardXp: 0,
+      });
+      return;
+    }
+
+    if (node.category === 'playground-minigame' && node.playgroundGameId) {
+      sound3d.playScroll();
+      this.callbacks.onGrade1Event?.({
+        type: 'open-playground-game',
+        playgroundGameId: node.playgroundGameId,
+        message: node.detailText,
+        rewardCoins: 0,
+        rewardScore: 0,
+        rewardXp: 0,
+      });
+      return;
+    }
+
+    if (node.category === 'carousel-ride' && pg?.carousel) {
+      if (this.activeCarouselRide?.active) {
+        this.activeCarouselRide.speed = Math.min(2.6, this.activeCarouselRide.speed + 0.55);
+        sound3d.playCoin();
+        return;
+      }
+      this.activeSeat = null;
+      this.activeSwingRide = null;
+      this.activeSeesawRide = null;
+      this.activeCarouselRide = {
+        active: true,
+        angle: pg.carousel.spinGroup.rotation.y,
+        speed: pg.carousel.speed,
+        dismountCooldown: 0.35,
+      };
+      this.playerForcedAnim = 'riding';
+      this.playerForcedTimer = 60;
+      sound3d.playCoin();
+      this.callbacks.onGrade1Event?.({
+        type: 'custom-interact',
+        message: 'Asyik! Naik Komidi Putar! Tekan W/Aksi untuk putar lebih cepat, Lompat untuk turun.',
+        rewardCoins: 3,
+        rewardScore: 15,
+        rewardXp: 5,
+      });
+      return;
+    }
+
+    if (node.category === 'climb-wall' && pg?.climbingWall) {
+      this.activeSeat = null;
+      this.activeSwingRide = null;
+      this.activeSeesawRide = null;
+      this.activeCarouselRide = null;
+      this.climbWallAnim = {
+        active: true,
+        t: 0,
+        start: { ...pg.climbingWall.start },
+        top: { ...pg.climbingWall.top },
+      };
+      this.playerForcedAnim = 'climbing';
+      this.playerForcedTimer = 2.4;
+      sound3d.playJump();
+      this.spawnDustBurst(pg.climbingWall.start.x, pg.climbingWall.start.y + 0.3, pg.climbingWall.start.z, 7, 0xfbbf24);
+      this.callbacks.onGrade1Event?.({
+        type: 'custom-interact',
+        message: node.detailText,
+        rewardCoins: 5,
+        rewardScore: 25,
+        rewardXp: 8,
+      });
+      return;
+    }
+
+    if ((node.category === 'sandbox-play' || node.category === 'block-area') && node.buildMeshes) {
+      this.triggerPlayerPose('putting-down', 0.85);
+      const nextStage = ((node.buildStage ?? 0) + 1) % (node.buildMeshes.length + 1);
+      node.buildStage = nextStage;
+      node.buildMeshes.forEach((m, idx) => {
+        m.visible = idx < nextStage;
+      });
+      const gy0 = getWalkableHeight(node.x, node.z, this.grade);
+      sound3d.playMissionComplete();
+      this.spawnDustBurst(node.x, gy0 + 0.8, node.z, 10, node.category === 'sandbox-play' ? 0xfbbf24 : 0x38bdf8);
+      this.callbacks.onGrade1Event?.({
+        type: 'custom-interact',
+        message:
+          nextStage === 0
+            ? `${node.label} direset! Siap menyusun ulang dengan lebih rapi!`
+            : `${node.label} naik ke tingkat ${nextStage}/${node.buildMeshes.length}! (+5 Koin)`,
+        rewardCoins: nextStage > 0 ? 5 : 1,
+        rewardScore: nextStage > 0 ? 25 : 5,
+        rewardXp: nextStage > 0 ? 8 : 2,
+      });
+      return;
+    }
+
+    if (node.category === 'ball-pit' && pg?.ballPit) {
+      this.triggerPlayerPose('picking-up', 0.65);
+      const nextBall = pg.ballPit.balls.find((b) => !b.collected);
+      if (nextBall) {
+        nextBall.collected = true;
+        nextBall.mesh.visible = false;
+        const done = pg.ballPit.balls.filter((b) => b.collected).length;
+        sound3d.playCoin();
+        this.spawnDustBurst(nextBall.x, nextBall.y, nextBall.z, 8, nextBall.colorHex);
+        if (done === pg.ballPit.balls.length) {
+          pg.ballPit.respawnTimer = 4.0;
+          sound3d.playMissionComplete();
+        }
+        this.callbacks.onGrade1Event?.({
+          type: 'pickup',
+          message:
+            done === pg.ballPit.balls.length
+              ? `Hebat! Semua ${pg.ballPit.balls.length} item (${nextBall.colorLabel}) terkumpul! (+15 Koin)`
+              : `Dapat ${nextBall.colorLabel}! (${done}/${pg.ballPit.balls.length})`,
+          rewardCoins: done === pg.ballPit.balls.length ? 15 : 4,
+          rewardScore: done === pg.ballPit.balls.length ? 75 : 20,
+          rewardXp: done === pg.ballPit.balls.length ? 15 : 5,
+        });
+      }
+      return;
+    }
+
+    if (node.category === 'lever-gate' && pg?.leverGates?.length) {
+      const gate = pg.leverGates.find((g) => g.id === node.gateId) ?? pg.leverGates[0];
+      gate.opened = !gate.opened;
+      gate.leverHandle.rotation.z = gate.opened ? -0.45 : 0.45;
+      if (gate.opened) {
+        gate.collider.minX = 999;
+        gate.collider.maxX = 999;
+        gate.collider.minZ = 999;
+        gate.collider.maxZ = 999;
+      } else {
+        gate.collider.minX = gate.x - 1.3;
+        gate.collider.maxX = gate.x + 1.3;
+        gate.collider.minZ = gate.z - 0.3;
+        gate.collider.maxZ = gate.z + 0.3;
+      }
+      sound3d.playDoorTransition(gate.opened);
+      this.triggerPlayerPose('opening-door', 0.6);
+      this.spawnDustBurst(gate.x, getWalkableHeight(gate.x, gate.z, this.grade) + 1.0, gate.z, 10, 0xf59e0b);
+      this.callbacks.onGrade1Event?.({
+        type: 'custom-interact',
+        message: gate.opened ? node.detailText : 'Gerbang ekspedisi ditutup kembali.',
+        rewardCoins: gate.opened ? 8 : 0,
+        rewardScore: gate.opened ? 40 : 0,
+        rewardXp: gate.opened ? 10 : 0,
+      });
+      return;
+    }
+
+    if (node.category === 'target-hit' && pg?.targetRings?.length) {
+      const target = pg.targetRings.find((t) => node.id.endsWith(t.id.replace('g3-target-', '')));
+      if (target) {
+        target.hit = true;
+        const tMat = target.mesh.material as THREE.MeshStandardMaterial;
+        tMat.color.setHex(0x22c55e);
+        tMat.emissive.setHex(0x16a34a);
+        tMat.emissiveIntensity = 0.5;
+        this.triggerPlayerPose('tossing-ball', 0.7);
+        sound3d.playMissionComplete();
+        this.spawnDustBurst(target.x, getWalkableHeight(target.x, target.z, this.grade) + 1.3, target.z, 9, 0x22c55e);
+        const hitCount = pg.targetRings.filter((t) => t.hit).length;
+        this.callbacks.onGrade1Event?.({
+          type: 'custom-interact',
+          message:
+            hitCount === pg.targetRings.length
+              ? `Sempurna! Semua ${pg.targetRings.length} target sasaran tepat kena! (+15 Koin)`
+              : `${node.detailText} (${hitCount}/${pg.targetRings.length})`,
+          rewardCoins: hitCount === pg.targetRings.length ? 15 : 5,
+          rewardScore: hitCount === pg.targetRings.length ? 70 : 25,
+          rewardXp: hitCount === pg.targetRings.length ? 15 : 5,
+        });
+      }
+      return;
+    }
+
+    if (node.category === 'sequence-pad' && pg?.sequencePads?.length) {
+      const step = node.stepIndex ?? 1;
+      const expected = this.sequenceProgress + 1;
+      if (step === expected) {
+        this.sequenceProgress = step;
+        const padObj = pg.sequencePads.find((p) => p.step === step);
+        if (padObj) {
+          padObj.activated = true;
+          (padObj.mesh.material as THREE.MeshStandardMaterial).emissive.setHex(0x22c55e);
+          (padObj.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.65;
+        }
+        sound3d.playChime(step - 1);
+        this.spawnDustBurst(node.x, getWalkableHeight(node.x, node.z, this.grade) + 0.4, node.z, 8, 0x22c55e);
+        const completed = this.sequenceProgress === pg.sequencePads.length;
+        if (completed) {
+          sound3d.playMissionComplete();
+          this.sequenceProgress = 0;
+          pg.sequencePads.forEach((p) => {
+            p.activated = false;
+          });
+        }
+        this.callbacks.onGrade1Event?.({
+          type: 'custom-interact',
+          message: completed
+            ? 'Urutan 1 → 2 → 3 Sempurna! (+18 Koin, +20 XP)'
+            : `Tepat! Langkah #${step} aktif. Lanjut ke #${step + 1}!`,
+          rewardCoins: completed ? 18 : 4,
+          rewardScore: completed ? 90 : 20,
+          rewardXp: completed ? 20 : 5,
+        });
+      } else {
+        this.sequenceProgress = 0;
+        pg.sequencePads.forEach((p) => {
+          p.activated = false;
+          (p.mesh.material as THREE.MeshStandardMaterial).emissive.setHex(0x000000);
+          (p.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0;
+        });
+        sound3d.playAlertCue();
+        this.callbacks.onGrade1Event?.({
+          type: 'custom-interact',
+          message: `Ups! Urutan harus 1 → 2 → 3! Mulai lagi dari Pad #1.`,
+          rewardCoins: 0,
+          rewardScore: 0,
+          rewardXp: 0,
+        });
+      }
+      return;
+    }
+
+    if (node.category === 'pond-fish') {
+      this.triggerPlayerPose('putting-down', 0.8);
+      sound3d.playWaterSplash();
+      const gy0 = getWalkableHeight(node.x, node.z, this.grade);
+      this.spawnDustBurst(node.x, gy0 + 0.5, node.z, 10, 0x38bdf8);
+      this.callbacks.onGrade1Event?.({
+        type: 'custom-interact',
+        message: node.detailText + ' Ikan-ikan berenang riang! (+6 Koin)',
+        rewardCoins: 6,
+        rewardScore: 30,
+        rewardXp: 8,
+      });
+      return;
+    }
+
     const bag = this.grade1Bag;
     if (!bag) return;
+    if (this.grade === 1 && node.regionId && node.regionId !== 'taman-bermain') {
+      const prog = getGrade1RegionProgress(this.grade1CompletedRegions);
+      if (!prog.unlockedSet.has(node.regionId)) {
+        sound3d.playAlertCue();
+        this.callbacks.onGrade1Event?.({
+          type: 'locked-region',
+          regionId: node.regionId,
+          message: `Pos terkunci! Selesaikan ${prog.nextTargetRegion.name} dulu ya.`,
+          rewardCoins: 0,
+          rewardScore: 0,
+          rewardXp: 0,
+        });
+        return;
+      }
+    }
     this.grade1ActionAnimTimer = 0.55;
-    const gy = getWalkableHeight(node.x, node.z, 1);
+    const gy = getWalkableHeight(node.x, node.z, this.grade);
 
     if (node.category === 'fruit-tree' && node.detachableFruits) {
       this.triggerPlayerPose('picking-up', 0.75);
@@ -2686,6 +3701,17 @@ export class WorldEngine {
 
     if (node.category === 'reading-spot') {
       sound3d.playScroll();
+      if (this.grade === 1 && node.id === 'int-sekolah-kalimat') {
+        this.callbacks.onGrade1Event?.({
+          type: 'open-classroom-lesson',
+          message: 'Membuka Pelajaran Kelas 1 di Papan Tulis bersama Ibu Dewi!',
+          rewardCoins: 0,
+          rewardScore: 0,
+          rewardXp: 0,
+          bagState: structuredClone(bag),
+        });
+        return;
+      }
       this.callbacks.onGrade1Event?.({
         type: 'open-lab',
         openLabKind: 'sentence-builder',
@@ -2742,6 +3768,21 @@ export class WorldEngine {
       return;
     }
 
+    if (node.id === 'g2-st-ipas-lab') {
+      this.triggerPlayerPose('observing', 1.2);
+      sound3d.playScroll();
+      this.callbacks.onGrade1Event?.({
+        type: 'open-lab',
+        openLabKind: 'ipas-nature-lab',
+        message: node.detailText,
+        rewardCoins: 0,
+        rewardScore: 0,
+        rewardXp: 5,
+        bagState: structuredClone(bag),
+      });
+      return;
+    }
+
     // Default: learn-spot, animal-feed, hurdle, balance-beam inspect
     this.triggerPlayerPose('observing', 1.0);
     const firstVisit = !bag.stepsDiscovered.includes(node.id);
@@ -2753,7 +3794,7 @@ export class WorldEngine {
     this.callbacks.onGrade1Event?.({
       type: 'custom-interact',
       message: node.detailText,
-      rewardCoins: firstVisit ? 10 : 2,
+      rewardCoins: this.grade === 2 ? (firstVisit && node.id === 'g2-st-ipas-trash' ? 10 : 0) : (firstVisit ? 10 : 2),
       rewardScore: firstVisit ? 50 : 10,
       rewardXp: firstVisit ? 15 : 3,
       bagState: structuredClone(bag),
@@ -2768,7 +3809,10 @@ export class WorldEngine {
     if (action.kind === 'sit-seat' && action.targetId) {
       const seats = this.activeInterior
         ? this.activeInterior.seats
-        : (this.grade1Runtime?.exteriorSeats ?? []);
+        : [
+            ...(this.grade1Runtime?.exteriorSeats ?? this.grade2Runtime?.exteriorSeats ?? []),
+            ...(this.linearExtrasRuntime?.exteriorSeats ?? []),
+          ];
       const seat = seats.find((s) => s.id === action.targetId);
       if (seat) this.sitInSeat(seat);
       return;
@@ -2781,37 +3825,61 @@ export class WorldEngine {
       this.exitInterior();
       return;
     }
-    const rt = this.grade1Runtime;
-    if (!rt) return;
-
     if (action.kind === 'custom-node' && action.targetId) {
       const node = this.activeInterior
         ? this.activeInterior.stations.find((n) => n.id === action.targetId)
-        : rt.interactiveNodes.find((n) => n.id === action.targetId);
+        : [
+            ...(this.grade1Runtime?.interactiveNodes ?? this.grade2Runtime?.customNodes ?? []),
+            ...(this.linearExtrasRuntime?.interactiveNodes ?? []),
+          ].find((n) => n.id === action.targetId);
       if (node) this.executeCustomGrade1Node(node);
-    } else if (action.kind === 'use' && action.targetId) {
+      return;
+    }
+    if (action.kind === 'swing') {
+      const rt = this.grade1Runtime;
+      const lx = this.linearExtrasRuntime;
+      const pg = rt?.playground ?? lx?.playground;
+      if (pg?.swingPos) {
+        if (this.activeSwingRide?.active) {
+          if (rt) rt.swingBoost = Math.min(0.75, rt.swingBoost + 0.35);
+          else this.linearSwingBoost = Math.min(0.75, this.linearSwingBoost + 0.35);
+          sound3d.playCoin();
+          return;
+        }
+        this.activeSeat = null;
+        this.activeSeesawRide = null;
+        this.activeSwingRide = { active: true, pumpBoost: 0.45, dismountCooldown: 0.35 };
+        if (rt) rt.swingBoost = 0.45;
+        else this.linearSwingBoost = 0.45;
+        this.playerForcedAnim = 'swinging';
+        this.playerForcedTimer = 60;
+        sound3d.playCoin();
+        this.spawnDustBurst(
+          pg.swingPos.x,
+          getWalkableHeight(pg.swingPos.x, pg.swingPos.z, this.grade) + 1.0,
+          pg.swingPos.z,
+          6,
+          0x38bdf8
+        );
+        this.callbacks.onGrade1Event?.({
+          type: 'swing',
+          message: 'Asyik! Duduk di Ayunan Pelangi! Tekan W untuk mengayun tinggi, Lompat untuk turun.',
+          rewardCoins: 3,
+          rewardScore: 15,
+          rewardXp: 5,
+        });
+      }
+      return;
+    }
+    const rt = this.grade1Runtime;
+    if (!rt) return;
+
+    if (action.kind === 'use' && action.targetId) {
       const ped = rt.pedestals.find((p) => p.id === action.targetId);
       if (ped) this.useCarriedGrade1Item(ped);
     } else if (action.kind === 'pickup' && action.targetId) {
       const item = rt.pickups.find((p) => p.id === action.targetId);
       if (item) this.pickupGrade1Item(item);
-    } else if (action.kind === 'swing' && rt.swingPos) {
-      rt.swingBoost = 0.42;
-      sound3d.playCoin();
-      this.spawnDustBurst(
-        rt.swingPos.x,
-        getWalkableHeight(rt.swingPos.x, rt.swingPos.z) + 1.0,
-        rt.swingPos.z,
-        6,
-        0x38bdf8
-      );
-      this.callbacks.onGrade1Event?.({
-        type: 'swing',
-        message: 'Wush! Ayunan Ceria berayun tinggi di Taman Bermain!',
-        rewardCoins: 0,
-        rewardScore: 10,
-        rewardXp: 0,
-      });
     }
   }
 
@@ -2856,8 +3924,18 @@ export class WorldEngine {
       dz /= len;
     }
 
-    const nextX = THREE.MathUtils.clamp(st.x + dx * stepDist, -42, 42);
-    const nextZ = THREE.MathUtils.clamp(st.z + dz * stepDist, -42, 42);
+    const candX = THREE.MathUtils.clamp(st.x + dx * stepDist, -132, 132);
+    const candZ = THREE.MathUtils.clamp(st.z + dz * stepDist, -52, 52);
+    const [nextX, nextZ] = resolveColliders2D(
+      candX,
+      candZ,
+      st.y,
+      st.colliderRadius,
+      this.circleColliders,
+      this.boxColliders,
+      undefined,
+      2
+    );
     const passable = this.isBridgePassable();
     if (!isInDeepWater(nextX, nextZ, this.grade, passable)) {
       st.x = nextX;
@@ -2926,7 +4004,7 @@ export class WorldEngine {
 
   private findNearestGrade2Node(): Grade2InteractiveNode | null {
     const rt = this.grade2Runtime;
-    if (!rt) return null;
+    if (!rt || this.activeInterior) return null;
     let best: Grade2InteractiveNode | null = null;
     let bestDist = 999;
     for (const node of rt.nodes) {
@@ -3670,113 +4748,165 @@ export class WorldEngine {
     }
   }
 
-  private resolveCollisions(nx: number, nz: number): [number, number] {
+  // ==================== GRADE 5 LABORATORIUM & GRADE 6 KERAJAAN LOGIC ====================
+  private findNearestGrade5Node(): Grade5InteractiveNode | null {
+    const rt = this.grade5Runtime;
+    if (!rt) return null;
+    let best: Grade5InteractiveNode | null = null;
+    let bestDist = 3.8;
+    for (const node of rt.nodes) {
+      const d = Math.hypot(node.x - this.playerPos.x, node.z - this.playerPos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = node;
+      }
+    }
+    return best;
+  }
+
+  private interactGrade5Node(node: Grade5InteractiveNode) {
+    const lab = this.grade5LabState;
+    if (!lab) return;
+    sound3d.playScroll();
+    if (node.kind === 'exam-altar' && lab.challengesSolved.includes(8)) {
+      this.callbacks.onGrade5Event?.({
+        type: 'open-grade5-exam',
+        bab: 8,
+        message: 'Altar Ilmuwan Muda terbuka! Mulai Ujian Akhir Kelas 5!',
+        rewardCoins: 0,
+        rewardScore: 0,
+        rewardXp: 0,
+        labState: structuredClone(lab),
+      });
+      return;
+    }
+    this.callbacks.onGrade5Event?.({
+      type: 'open-lab-challenge',
+      bab: node.bab,
+      message: `Membuka ${node.label}...`,
+      rewardCoins: 0,
+      rewardScore: 0,
+      rewardXp: 0,
+      labState: structuredClone(lab),
+    });
+  }
+
+  private findNearestGrade6Node(): Grade6InteractiveNode | null {
+    const rt = this.grade6Runtime;
+    if (!rt) return null;
+    let best: Grade6InteractiveNode | null = null;
+    let bestDist = 3.8;
+    for (const node of rt.nodes) {
+      const d = Math.hypot(node.x - this.playerPos.x, node.z - this.playerPos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = node;
+      }
+    }
+    return best;
+  }
+
+  private interactGrade6Node(node: Grade6InteractiveNode) {
+    const tr = this.grade6TrialState;
+    if (!tr) return;
+    sound3d.playScroll();
+    if (node.kind === 'crown-throne' && tr.trialsSolved.includes(8)) {
+      this.callbacks.onGrade6Event?.({
+        type: 'open-grade6-exam',
+        bab: 8,
+        message: 'Singgasana Penjaga Ilmu terbuka! Mulai Ujian Akhir Kelas 6!',
+        rewardCoins: 0,
+        rewardScore: 0,
+        rewardXp: 0,
+        trialState: structuredClone(tr),
+      });
+      return;
+    }
+    this.callbacks.onGrade6Event?.({
+      type: 'open-trial',
+      bab: node.bab,
+      message: `Membuka ${node.label}...`,
+      rewardCoins: 0,
+      rewardScore: 0,
+      rewardXp: 0,
+      trialState: structuredClone(tr),
+    });
+  }
+
+  private pushOutBox(
+    x: number,
+    z: number,
+    box: BoxCollider,
+    playerRadius: number
+  ): [number, number] {
+    return pushOutBox2D(x, z, box, playerRadius);
+  }
+
+  private resolveCollisions(
+    nx: number,
+    nz: number,
+    ignoreSeatId?: string
+  ): [number, number] {
     let x = nx;
     let z = nz;
     const playerRadius = 0.45;
+    const skipSeat = ignoreSeatId ?? this.activeSeat?.id;
 
     // 0. If inside a real 3D Building Interior, clamp cleanly to interior walls & furniture
     if (this.activeInterior) {
       const b = this.activeInterior.roomBounds;
-      x = THREE.MathUtils.clamp(x, b.minX, b.maxX);
-      z = THREE.MathUtils.clamp(z, b.minZ, b.maxZ);
-      for (const c of this.activeInterior.circleColliders) {
-        const dx = x - c.x;
-        const dz = z - c.z;
-        const dist = Math.hypot(dx, dz);
-        const minD = c.radius + playerRadius;
-        if (dist < minD && dist > 0.0001) {
-          const push = (minD - dist) / dist;
-          x += dx * push;
-          z += dz * push;
-        }
-      }
-      for (const box of this.activeInterior.boxColliders) {
-        const closestX = THREE.MathUtils.clamp(x, box.minX, box.maxX);
-        const closestZ = THREE.MathUtils.clamp(z, box.minZ, box.maxZ);
-        const dx = x - closestX;
-        const dz = z - closestZ;
-        const distSq = dx * dx + dz * dz;
-        if (distSq < playerRadius * playerRadius) {
-          const dist = Math.sqrt(distSq);
-          if (dist > 0.0001) {
-            const overlap = playerRadius - dist;
-            x += (dx / dist) * overlap;
-            z += (dz / dist) * overlap;
-          } else {
-            x = box.minX - playerRadius;
-          }
-        }
-      }
+      [x, z] = resolveColliders2D(
+        x,
+        z,
+        this.playerPos.y,
+        playerRadius,
+        this.activeInterior.circleColliders,
+        this.activeInterior.boxColliders,
+        skipSeat,
+        3
+      );
       return [
         THREE.MathUtils.clamp(x, b.minX, b.maxX),
         THREE.MathUtils.clamp(z, b.minZ, b.maxZ),
       ];
     }
 
-    // 1. Keep player on the island (or walkable pier for Grade 1)
-    if (!isOnGrade1Pier(x, z, this.grade)) {
-      const distFromCenter = Math.hypot(x, z);
-      const maxAllowed = getIslandRadius(this.grade) - 6.5;
-      if (distFromCenter > maxAllowed) {
-        const s = maxAllowed / distFromCenter;
-        x *= s;
-        z *= s;
-      }
-    }
-
-    // 2. Circle colliders (trees, rocks, NPCs, posts)
-    for (const c of this.circleColliders) {
-      const dx = x - c.x;
-      const dz = z - c.z;
-      const dist = Math.hypot(dx, dz);
-      const minD = c.radius + playerRadius;
-      if (dist < minD && dist > 0.0001) {
-        const push = (minD - dist) / dist;
-        x += dx * push;
-        z += dz * push;
-      }
-    }
-
-    // 3. Box colliders (houses)
-    for (const b of this.boxColliders) {
-      const closestX = THREE.MathUtils.clamp(x, b.minX, b.maxX);
-      const closestZ = THREE.MathUtils.clamp(z, b.minZ, b.maxZ);
-      const dx = x - closestX;
-      const dz = z - closestZ;
-      const distSq = dx * dx + dz * dz;
-      if (distSq < playerRadius * playerRadius) {
-        const dist = Math.sqrt(distSq);
-        if (dist > 0.0001) {
-          const overlap = playerRadius - dist;
-          x += (dx / dist) * overlap;
-          z += (dz / dist) * overlap;
-        } else {
-          // Inside box edge fallback
-          x = b.minX - playerRadius;
-        }
-      }
-    }
-
-    // 4. Bridge side-rail containment when walking over the bridge
-    if (isOnBridge(this.playerPos.x, this.playerPos.z, this.grade, this.isBridgePassable())) {
-      const bridgeDef = getBridgeBounds(this.grade);
-      if (this.grade === 2) {
-        if (Math.abs(z - bridgeDef.centerZ) < bridgeDef.halfLengthZ - 0.5) {
-          x = THREE.MathUtils.clamp(
-            x,
-            bridgeDef.centerX - bridgeDef.halfWidthX + 0.45,
-            bridgeDef.centerX + bridgeDef.halfWidthX - 0.45
-          );
+    for (let pass = 0; pass < 3; pass++) {
+      // 1. Keep player on each grade's distinct walkable island boundary
+      if (this.grade === 1) {
+        if (!isOnGrade1Pier(x, z, this.grade)) {
+          const ellip = Math.hypot(x / 138, z / 56);
+          if (ellip > 1) {
+            x /= ellip;
+            z /= ellip;
+          }
         }
       } else {
-        if (Math.abs(x - bridgeDef.centerX) < bridgeDef.halfWidthX - 0.5) {
-          z = THREE.MathUtils.clamp(
-            z,
-            bridgeDef.centerZ - bridgeDef.halfLengthZ + 0.45,
-            bridgeDef.centerZ + bridgeDef.halfLengthZ - 0.45
-          );
-        }
+        [x, z] = clampToIslandBoundary(x, z, this.grade, this.isBridgePassable());
+      }
+
+      // 2 & 3. Height-aware solid circle & box colliders (blocks walls/rocks/desks, allows stepping onto climbables)
+      [x, z] = resolveColliders2D(
+        x,
+        z,
+        this.playerPos.y,
+        playerRadius,
+        this.circleColliders,
+        this.boxColliders,
+        skipSeat,
+        1
+      );
+    }
+
+    // 4. Bridge side-rail containment when walking over the central East–West bridge
+    if (isOnBridge(this.playerPos.x, this.playerPos.z, this.grade, this.isBridgePassable())) {
+      const bridgeDef = getBridgeBounds(this.grade);
+      if (Math.abs(x - bridgeDef.centerX) < bridgeDef.halfWidthX - 0.5) {
+        z = THREE.MathUtils.clamp(
+          z,
+          bridgeDef.centerZ - bridgeDef.halfLengthZ + 0.45,
+          bridgeDef.centerZ + bridgeDef.halfLengthZ - 0.45
+        );
       }
     }
 
@@ -3845,16 +4975,231 @@ export class WorldEngine {
     const baseSpeed = isSprinting ? 10.2 : 5.8;
     const moveSpeed = inRiverWater ? baseSpeed * 0.65 : baseSpeed;
 
-    if (this.activeSeat) {
+    // Slide ride 3-stage climb -> deck -> chute animation override
+    const pgActive = this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    if (this.slideRideAnim?.active) {
+      this.slideRideAnim.t = Math.min(1, this.slideRideAnim.t + dt * 0.42);
+      const k = this.slideRideAnim.t;
+      const cs = this.slideRideAnim.climbStart;
+      const ct = this.slideRideAnim.climbTop;
+      const s = this.slideRideAnim.start;
+      const e = this.slideRideAnim.end;
+      if (k < 0.38) {
+        const ck = k / 0.38;
+        this.playerForcedAnim = 'climbing';
+        this.playerPos.set(
+          THREE.MathUtils.lerp(cs.x, ct.x, ck),
+          THREE.MathUtils.lerp(cs.y, ct.y, ck),
+          THREE.MathUtils.lerp(cs.z, ct.z, ck)
+        );
+        this.playerYaw = Math.atan2(ct.x - cs.x, ct.z - cs.z);
+        this.hero.bodyGroup.rotation.x = 0;
+      } else if (k < 0.48) {
+        const dk = (k - 0.38) / 0.1;
+        this.playerForcedAnim = 'sitting';
+        this.playerPos.set(
+          THREE.MathUtils.lerp(ct.x, s.x, dk),
+          THREE.MathUtils.lerp(ct.y, s.y, dk),
+          THREE.MathUtils.lerp(ct.z, s.z, dk)
+        );
+        this.playerYaw = Math.atan2(e.x - s.x, e.z - s.z);
+      } else {
+        const sk = (k - 0.48) / 0.52;
+        this.playerForcedAnim = 'sliding';
+        this.playerPos.set(
+          THREE.MathUtils.lerp(s.x, e.x, sk),
+          THREE.MathUtils.lerp(s.y, e.y, sk),
+          THREE.MathUtils.lerp(s.z, e.z, sk)
+        );
+        this.playerYaw = Math.atan2(e.x - s.x, e.z - s.z);
+      }
+      this.onGround = k >= 1;
+      if (k >= 1) {
+        const coopId = this.slideRideAnim.coopNpcId;
+        this.slideRideAnim = null;
+        this.playerForcedAnim = 'celebrating';
+        this.playerForcedTimer = 0.75;
+        this.spawnDustBurst(e.x, e.y + 0.2, e.z, 8, 0x38bdf8);
+        sound3d.playPoseSuccess();
+        if (coopId) {
+          this.npcAnimOverrides.set(coopId, { state: 'celebrating', timer: 3.0 });
+          this.callbacks.onGrade1Event?.({
+            type: 'coop-finished',
+            coopNpcId: coopId,
+            message: 'Tono: "Wah keren sekali meluncurnya! Sekarang giliranku ya!"',
+            rewardCoins: 6,
+            rewardScore: 30,
+            rewardXp: 10,
+          });
+        }
+      }
+    } else if (this.activeSwingRide?.active && pgActive?.swingPivot && pgActive?.swingPos) {
+      if (this.activeSwingRide.dismountCooldown > 0) {
+        this.activeSwingRide.dismountCooldown = Math.max(0, this.activeSwingRide.dismountCooldown - dt);
+      }
+      if (hasMove && moveZ < -0.15) {
+        if (this.grade1Runtime) this.grade1Runtime.swingBoost = Math.min(0.75, this.grade1Runtime.swingBoost + dt * 0.65);
+        else this.linearSwingBoost = Math.min(0.75, this.linearSwingBoost + dt * 0.65);
+      }
+      if (hasMove && (Math.abs(moveX) > 0.65 || moveZ > 0.75) && this.activeSwingRide.dismountCooldown <= 0) {
+        this.dismountSwingRide();
+      } else {
+        let swingBoost = 0;
+        if (this.grade1Runtime) {
+          this.grade1Runtime.swingBoost = Math.max(0, this.grade1Runtime.swingBoost - dt * 0.18);
+          swingBoost = this.grade1Runtime.swingBoost;
+        } else {
+          this.linearSwingBoost = Math.max(0, this.linearSwingBoost - dt * 0.18);
+          swingBoost = this.linearSwingBoost;
+        }
+        const rotX = Math.sin(elapsed * 2.1) * (0.28 + swingBoost);
+        pgActive.swingPivot.rotation.x = rotX;
+        pgActive.swingPivot.updateMatrixWorld(true);
+        if (pgActive.swingSeat) {
+          pgActive.swingSeat.getWorldPosition(_tmpVecA);
+          this.playerPos.set(_tmpVecA.x, _tmpVecA.y - 0.36, _tmpVecA.z);
+        } else {
+          const swX = pgActive.swingPos.x;
+          const swZ = pgActive.swingPos.z;
+          const swBaseY = getWalkableHeight(swX, swZ, this.grade, bridgePassable);
+          const localSeatY = 2.85 - Math.cos(rotX) * 2.02;
+          const localSeatZ = -Math.sin(rotX) * 2.02;
+          this.playerPos.set(swX, swBaseY + localSeatY - 0.36, swZ + localSeatZ);
+        }
+        this.playerYaw = 0;
+        this.playerForcedAnim = 'swinging';
+        this.onGround = false;
+      }
+    } else if (this.activeSeesawRide?.active && pgActive?.seesaw) {
+      if (this.activeSeesawRide.dismountCooldown > 0) {
+        this.activeSeesawRide.dismountCooldown = Math.max(0, this.activeSeesawRide.dismountCooldown - dt);
+      }
+      if (hasMove && (Math.abs(moveX) > 0.7 || Math.abs(moveZ) > 0.75) && this.activeSeesawRide.dismountCooldown <= 0) {
+        this.dismountSeesawRide();
+      } else {
+        const ss = pgActive.seesaw;
+        // Spring harmonic + player pump input
+        const pump = moveZ < -0.15 ? -2.2 : moveZ > 0.15 ? 2.2 : 0;
+        this.activeSeesawRide.vel += (-this.activeSeesawRide.angle * 5.2 + pump) * dt;
+        this.activeSeesawRide.vel *= Math.exp(-0.85 * dt);
+        this.activeSeesawRide.angle = THREE.MathUtils.clamp(
+          this.activeSeesawRide.angle + this.activeSeesawRide.vel * dt,
+          -0.36,
+          0.36
+        );
+        const tilt = this.activeSeesawRide.angle;
+        if (pgActive.seesawBeam) {
+          pgActive.seesawBeam.rotation.z = tilt;
+          pgActive.seesawBeam.updateMatrixWorld(true);
+        }
+        if (ss.seatLAnchor) {
+          ss.seatLAnchor.getWorldPosition(_tmpVecA);
+          this.playerPos.set(_tmpVecA.x, _tmpVecA.y - 0.42, _tmpVecA.z);
+        } else {
+          const seatOffsetX = ss.seatLOffsetX;
+          const worldX = ss.x + Math.cos(tilt) * seatOffsetX;
+          const worldY = ss.y + 0.68 + Math.sin(tilt) * seatOffsetX + 0.17;
+          this.playerPos.set(worldX, worldY - 0.42, ss.z);
+        }
+        if (ss.buddyRig) {
+          if (ss.seatRAnchor) {
+            ss.seatRAnchor.getWorldPosition(_tmpVecB);
+            ss.buddyRig.root.position.set(_tmpVecB.x, _tmpVecB.y - 0.42, _tmpVecB.z);
+          } else {
+            const bWorldX = ss.x + Math.cos(tilt) * ss.seatROffsetX;
+            const bWorldY = ss.y + 0.68 + Math.sin(tilt) * ss.seatROffsetX + 0.17;
+            ss.buddyRig.root.position.set(bWorldX, bWorldY - 0.42, ss.z);
+          }
+          ss.buddyRig.root.rotation.y = -Math.PI * 0.5;
+          applyCharacterPose(ss.buddyRig, {
+            state: 'sitting',
+            elapsed,
+            dt,
+            isSeated: true,
+            seatStyle: 'bench',
+            seatTopY: 0.42,
+            heroScale: this.grade === 1 ? 0.85 : 1,
+          });
+        }
+        this.playerYaw = Math.PI * 0.5;
+        this.playerForcedAnim = 'sitting';
+        this.onGround = false;
+      }
+    } else if (this.climbWallAnim?.active) {
+      this.climbWallAnim.t = Math.min(1, this.climbWallAnim.t + dt * 0.52);
+      const ck = this.climbWallAnim.t;
+      const cs = this.climbWallAnim.start;
+      const ct = this.climbWallAnim.top;
+      this.playerForcedAnim = 'climbing';
+      this.playerPos.set(
+        THREE.MathUtils.lerp(cs.x, ct.x, ck),
+        THREE.MathUtils.lerp(cs.y, ct.y, ck),
+        THREE.MathUtils.lerp(cs.z, ct.z, ck)
+      );
+      this.playerYaw = Math.atan2(ct.x - cs.x, ct.z - cs.z);
+      this.onGround = ck >= 1;
+      if (ck >= 1) {
+        this.climbWallAnim = null;
+        this.playerForcedAnim = 'celebrating';
+        this.playerForcedTimer = 0.8;
+        this.spawnDustBurst(ct.x, ct.y + 0.3, ct.z, 10, 0xfacc15);
+        sound3d.playPoseSuccess();
+      }
+    } else if (this.activeCarouselRide?.active && pgActive?.carousel) {
+      if (this.activeCarouselRide.dismountCooldown > 0) {
+        this.activeCarouselRide.dismountCooldown = Math.max(0, this.activeCarouselRide.dismountCooldown - dt);
+      }
+      if (hasMove && moveZ < -0.15) {
+        this.activeCarouselRide.speed = Math.min(2.6, this.activeCarouselRide.speed + dt * 1.1);
+      } else {
+        this.activeCarouselRide.speed = THREE.MathUtils.damp(this.activeCarouselRide.speed, pgActive.carousel.speed, 1.5, dt);
+      }
+      if (hasMove && (Math.abs(moveX) > 0.65 || moveZ > 0.75) && this.activeCarouselRide.dismountCooldown <= 0) {
+        this.dismountCarouselRide();
+      } else {
+        const car = pgActive.carousel;
+        this.activeCarouselRide.angle += this.activeCarouselRide.speed * dt;
+        car.spinGroup.rotation.y = this.activeCarouselRide.angle;
+        car.spinGroup.updateMatrixWorld(true);
+        if (car.seatAnchor) {
+          car.seatAnchor.getWorldPosition(_tmpVecA);
+          car.seatAnchor.getWorldQuaternion(_tmpQuat);
+          _tmpEuler.setFromQuaternion(_tmpQuat, 'YXZ');
+          this.playerPos.set(_tmpVecA.x, _tmpVecA.y - 0.42, _tmpVecA.z);
+          this.playerYaw = _tmpEuler.y;
+        } else {
+          const px = car.x + Math.cos(this.activeCarouselRide.angle) * car.seatRadius;
+          const pz = car.z - Math.sin(this.activeCarouselRide.angle) * car.seatRadius;
+          this.playerPos.set(px, car.y + 0.37, pz);
+          this.playerYaw = Math.PI + this.activeCarouselRide.angle;
+        }
+        this.playerForcedAnim = 'riding';
+        this.onGround = false;
+      }
+    } else if (this.activeSeat) {
       const seatGroundY = this.activeInterior
         ? 0
         : getWalkableHeight(this.activeSeat.x, this.activeSeat.z, this.grade, bridgePassable);
-      this.playerPos.set(this.activeSeat.x, seatGroundY, this.activeSeat.z);
+      const sitAlpha = 1 - Math.exp(-16 * dt);
+      this.playerPos.x += (this.activeSeat.x - this.playerPos.x) * sitAlpha;
+      this.playerPos.y += (seatGroundY - this.playerPos.y) * sitAlpha;
+      this.playerPos.z += (this.activeSeat.z - this.playerPos.z) * sitAlpha;
       let seatDiff = this.activeSeat.facingYaw - this.playerYaw;
       while (seatDiff > Math.PI) seatDiff -= Math.PI * 2;
       while (seatDiff < -Math.PI) seatDiff += Math.PI * 2;
       this.playerYaw += seatDiff * (1 - Math.exp(-14 * dt));
     } else if (hasMove) {
+      if (
+        this.playerForcedAnim &&
+        (this.playerForcedAnim === 'reading' ||
+          this.playerForcedAnim === 'writing' ||
+          this.playerForcedAnim === 'raising-hand' ||
+          this.playerForcedAnim === 'praying' ||
+          this.playerForcedAnim === 'listening')
+      ) {
+        this.playerForcedAnim = null;
+        this.playerForcedTimer = 0;
+      }
       const targetX = this.playerPos.x + _moveDir.x * moveSpeed * dt;
       const targetZ = this.playerPos.z + _moveDir.z * moveSpeed * dt;
       const [rx, rz] = this.resolveCollisions(targetX, targetZ);
@@ -3877,25 +5222,58 @@ export class WorldEngine {
       }
     }
 
-    // Vertical Gravity & Ground Snap
-    const groundY = this.activeInterior
+    // Vertical Gravity & Ground Snap (including climbable rocks, stairs, platforms & moving platforms)
+    let groundY = this.activeInterior
       ? 0
       : getWalkableHeight(this.playerPos.x, this.playerPos.z, this.grade, bridgePassable);
-    if (!this.activeSeat && (!this.onGround || this.playerPos.y > groundY + 0.02)) {
-      this.playerVelY -= 22.0 * dt;
-      this.playerPos.y += this.playerVelY * dt;
-      if (this.playerPos.y <= groundY) {
-        this.playerPos.y = groundY;
-        if (this.playerVelY < -3.5) {
-          this.landSquash = 1.0;
-          sound3d.playLand();
-          this.spawnDustBurst(this.playerPos.x, groundY, this.playerPos.z, 4);
+    const activeCircles = this.activeInterior ? this.activeInterior.circleColliders : this.circleColliders;
+    const activeBoxes = this.activeInterior ? this.activeInterior.boxColliders : this.boxColliders;
+    groundY = getClimbableSurfaceY(
+      this.playerPos.x,
+      this.playerPos.z,
+      this.playerPos.y,
+      groundY,
+      activeCircles,
+      activeBoxes
+    );
+    if (!this.activeInterior && pgActive?.movingPlatforms?.length) {
+      for (const mp of pgActive.movingPlatforms) {
+        if (
+          Math.abs(this.playerPos.x - mp.mesh.position.x) <= mp.halfW + 0.25 &&
+          Math.abs(this.playerPos.z - mp.mesh.position.z) <= mp.halfD + 0.25 &&
+          this.playerPos.y >= mp.topY - 0.55
+        ) {
+          groundY = Math.max(groundY, mp.topY);
         }
-        this.playerVelY = 0;
-        this.onGround = true;
       }
-    } else {
-      this.playerPos.y = groundY;
+    }
+    const ridingPlaygroundProp = Boolean(
+      this.slideRideAnim?.active ||
+        this.climbWallAnim?.active ||
+        this.activeSwingRide?.active ||
+        this.activeSeesawRide?.active ||
+        this.activeCarouselRide?.active
+    );
+    if (!ridingPlaygroundProp) {
+      if (!this.activeSeat && this.onGround && this.playerPos.y > groundY + 0.08) {
+        this.onGround = false;
+      }
+      if (!this.activeSeat && (!this.onGround || this.playerPos.y > groundY + 0.02)) {
+        this.playerVelY -= 22.0 * dt;
+        this.playerPos.y += this.playerVelY * dt;
+        if (this.playerPos.y <= groundY) {
+          this.playerPos.y = groundY;
+          if (this.playerVelY < -3.5) {
+            this.landSquash = 1.0;
+            sound3d.playLand();
+            this.spawnDustBurst(this.playerPos.x, groundY, this.playerPos.z, 4);
+          }
+          this.playerVelY = 0;
+          this.onGround = true;
+        }
+      } else {
+        this.playerPos.y = groundY;
+      }
     }
 
     // Track bridge crossing milestone
@@ -3956,6 +5334,12 @@ export class WorldEngine {
 
     const effectiveAnimState: CharacterAnimState = this.activeSeat
       ? this.playerForcedAnim ?? 'sitting'
+      : this.activeSwingRide?.active
+      ? 'swinging'
+      : this.activeCarouselRide?.active
+      ? 'riding'
+      : this.activeSeesawRide?.active
+      ? 'sitting'
       : hasMove && !this.playerForcedAnim
       ? locomotionState
       : this.playerForcedAnim ?? locomotionState;
@@ -3968,12 +5352,20 @@ export class WorldEngine {
       dt,
       speed: hasMove ? moveSpeed : 0,
       isSprinting,
-      isSeated: Boolean(this.activeSeat),
-      seatStyle: this.activeSeat?.style,
-      seatTopY: this.activeSeat?.seatTopY,
+      isSeated:
+        Boolean(this.activeSeat) ||
+        Boolean(this.activeSwingRide?.active) ||
+        Boolean(this.activeSeesawRide?.active) ||
+        Boolean(this.activeCarouselRide?.active),
+      seatStyle: this.activeSeat?.style ?? 'bench',
+      seatTopY: this.activeSeat?.seatTopY ?? 0.42,
       carryingBasket: Boolean(this.carriedItem) || Boolean(this.carriedCrystalId),
       religion: this.config.grade1Context?.religion,
       heroScale: this.grade === 1 ? 0.85 : 1,
+      bodyPitchOffset:
+        this.activeSwingRide?.active && pgActive?.swingPivot
+          ? pgActive.swingPivot.rotation.x * 0.85
+          : 0,
     });
 
     // PJOK special 3D pose overlays when standing still
@@ -4085,41 +5477,168 @@ export class WorldEngine {
       }
     }
 
-    // Grade 1 interactive playground, 9 subject worlds & Ambil-Gunakan proximity checks
-    if (this.grade1Runtime && !this.activeInterior) {
-      const rt = this.grade1Runtime;
+    // Shared Taman Bermain trampoline bounce, obstacle course & golden stars
+    const activePlayground =
+      this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    if (!this.activeInterior && activePlayground?.trampoline) {
       if (this.trampolineCooldown > 0) this.trampolineCooldown -= dt;
-      if (this.grade1StepNoteCooldown > 0) this.grade1StepNoteCooldown -= dt;
+      const tr = activePlayground.trampoline;
+      const dTramp = Math.hypot(tr.x - this.playerPos.x, tr.z - this.playerPos.z);
+      if (
+        dTramp < tr.radius &&
+        this.playerPos.y <= groundY + 0.65 &&
+        this.trampolineCooldown <= 0
+      ) {
+        this.playerVelY = 12.6;
+        this.onGround = false;
+        this.trampolineCooldown = 0.65;
+        tr.bounceAnim = 1;
+        sound3d.playJump();
+        this.spawnDustBurst(this.playerPos.x, groundY + 0.3, this.playerPos.z, 10, 0x38bdf8);
+        if (!this.trampolineNoticed) {
+          this.trampolineNoticed = true;
+          this.callbacks.onGrade1Event?.({
+            type: 'trampoline',
+            message: 'Boing! Kamu melompat tinggi di Trampolin Pelangi!',
+            rewardCoins: this.grade === 2 ? 0 : 5,
+            rewardScore: this.grade === 2 ? 0 : 30,
+            rewardXp: 5,
+          });
+        }
+      }
+    }
 
-      // Trampolin Pelangi auto super-bounce (when playground is built)
-      if (rt.trampoline) {
-        const dTramp = Math.hypot(
-          rt.trampoline.x - this.playerPos.x,
-          rt.trampoline.z - this.playerPos.z
-        );
-        if (
-          dTramp < rt.trampoline.radius &&
-          this.playerPos.y <= groundY + 0.65 &&
-          this.trampolineCooldown <= 0
-        ) {
-          this.playerVelY = 12.6;
-          this.onGround = false;
-          this.trampolineCooldown = 0.65;
-          rt.trampoline.bounceAnim = 1;
-          sound3d.playJump();
-          this.spawnDustBurst(this.playerPos.x, groundY + 0.3, this.playerPos.z, 10, 0x38bdf8);
-          if (!this.trampolineNoticed) {
-            this.trampolineNoticed = true;
+    if (!this.activeInterior && activePlayground?.obstacles?.length) {
+      const obstacles = activePlayground.obstacles;
+      for (const obs of obstacles) {
+        if (obs.completed) continue;
+        const dObs = Math.hypot(obs.x - this.playerPos.x, obs.z - this.playerPos.z);
+        const passed =
+          obs.kind === 'hurdle'
+            ? dObs < obs.radius && !this.onGround && this.playerPos.y > groundY + 0.2
+            : obs.kind === 'balance-beam'
+            ? dObs < obs.radius && hasMove
+            : dObs < obs.radius;
+        if (passed) {
+          obs.completed = true;
+          (obs.mesh.material as THREE.MeshStandardMaterial).emissive.setHex(0x16a34a);
+          (obs.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.45;
+          sound3d.playCoin();
+          this.spawnDustBurst(obs.x, groundY + 0.5, obs.z, 7, 0x22c55e);
+          const doneCount = obstacles.filter((o) => o.completed).length;
+          if (doneCount === obstacles.length) {
+            this.playgroundObstacleResetTimer = 4.0;
+            sound3d.playMissionComplete();
             this.callbacks.onGrade1Event?.({
-              type: 'trampoline',
-              message: 'Boing! Kamu melompat tinggi di Trampolin Pelangi!',
-              rewardCoins: 5,
-              rewardScore: 30,
-              rewardXp: 5,
+              type: 'custom-interact',
+              message:
+                this.grade === 2
+                  ? 'Hebat! Semua rintangan lintasan lompat taman berhasil ditaklukkan!'
+                  : 'Hebat! Semua rintangan lintasan lompat taman berhasil ditaklukkan! (+15 Koin, +20 XP)',
+              rewardCoins: this.grade === 2 ? 0 : 15,
+              rewardScore: this.grade === 2 ? 0 : 80,
+              rewardXp: 20,
+            });
+          } else {
+            this.callbacks.onGrade1Event?.({
+              type: 'custom-interact',
+              message: `${obs.label} terlewati! (${doneCount}/${obstacles.length})`,
+              rewardCoins: this.grade === 2 ? 0 : 3,
+              rewardScore: this.grade === 2 ? 0 : 15,
+              rewardXp: 3,
             });
           }
         }
       }
+    }
+
+    if (!this.activeInterior && activePlayground?.playgroundStars?.length) {
+      const stars = activePlayground.playgroundStars;
+      for (const st of stars) {
+        if (st.collected) continue;
+        const dStar = Math.hypot(st.x - this.playerPos.x, st.z - this.playerPos.z);
+        if (dStar < 1.35) {
+          st.collected = true;
+          st.mesh.visible = false;
+          sound3d.playCoin();
+          this.spawnDustBurst(st.x, st.y, st.z, 8, 0xfacc15);
+          const count = stars.filter((s) => s.collected).length;
+          if (count === stars.length) {
+            this.playgroundStarRespawnTimer = 4.0;
+            sound3d.playMissionComplete();
+            this.callbacks.onGrade1Event?.({
+              type: 'pickup',
+              message: `Luar biasa! Semua ${stars.length} Bintang Taman terkumpul! (+20 Koin, +25 XP)`,
+              rewardCoins: 20,
+              rewardScore: 100,
+              rewardXp: 25,
+            });
+          } else {
+            this.callbacks.onGrade1Event?.({
+              type: 'pickup',
+              message: `Dapat Bintang Taman ke-${count}/${stars.length}! (+4 Koin)`,
+              rewardCoins: 4,
+              rewardScore: 20,
+              rewardXp: 4,
+            });
+          }
+        }
+      }
+    }
+
+    // Tunnel pass-through & Ball Pit walk-in collection
+    if (!this.activeInterior && activePlayground?.tunnel) {
+      const tun = activePlayground.tunnel;
+      if (tun.cooldown > 0) tun.cooldown = Math.max(0, tun.cooldown - dt);
+      const dTun = Math.hypot(tun.x - this.playerPos.x, tun.z - this.playerPos.z);
+      if (dTun < tun.radius && tun.cooldown <= 0) {
+        tun.cooldown = 4.5;
+        sound3d.playChime(2);
+        this.spawnDustBurst(tun.x, groundY + 0.8, tun.z, 8, 0xec4899);
+        this.callbacks.onGrade1Event?.({
+          type: 'custom-interact',
+          message:
+            this.grade === 2
+              ? 'Seru! Kamu melewati Terowongan Pelangi Taman Bermain!'
+              : 'Seru! Kamu melewati Terowongan Pelangi Taman Bermain! (+4 Koin)',
+          rewardCoins: this.grade === 2 ? 0 : 4,
+          rewardScore: this.grade === 2 ? 0 : 20,
+          rewardXp: 5,
+        });
+      }
+    }
+    if (!this.activeInterior && activePlayground?.ballPit) {
+      const pit = activePlayground.ballPit;
+      for (const b of pit.balls) {
+        if (b.collected) continue;
+        if (Math.hypot(b.x - this.playerPos.x, b.z - this.playerPos.z) < 0.95) {
+          b.collected = true;
+          b.mesh.visible = false;
+          sound3d.playCoin();
+          this.spawnDustBurst(b.x, b.y, b.z, 8, b.colorHex);
+          const done = pit.balls.filter((it) => it.collected).length;
+          if (done === pit.balls.length) {
+            pit.respawnTimer = 4.0;
+            sound3d.playMissionComplete();
+          }
+          this.callbacks.onGrade1Event?.({
+            type: 'pickup',
+            message:
+              done === pit.balls.length
+                ? `Hebat! Semua ${pit.balls.length} item (${b.colorLabel}) terkumpul!`
+                : `Dapat ${b.colorLabel}! (${done}/${pit.balls.length})`,
+            rewardCoins: this.grade === 2 ? 0 : done === pit.balls.length ? 15 : 4,
+            rewardScore: this.grade === 2 ? 0 : done === pit.balls.length ? 75 : 20,
+            rewardXp: done === pit.balls.length ? 15 : 5,
+          });
+        }
+      }
+    }
+
+    // Grade 1 interactive 9 subject worlds & Ambil-Gunakan proximity checks
+    if (this.grade1Runtime && !this.activeInterior) {
+      const rt = this.grade1Runtime;
+      if (this.grade1StepNoteCooldown > 0) this.grade1StepNoteCooldown -= dt;
 
       // Taman Angka 1–5 stepping pads
       if (this.onGround && rt.numberPads.length > 0) {
@@ -4237,8 +5756,8 @@ export class WorldEngine {
             if (dist < 1.65) {
               pred.cooldown = 4.5;
               pred.chasing = false;
-              const safeX = -12.5;
-              const safeZ = 3.0;
+              const safeX = rt.safeZones[0]?.x ?? -107;
+              const safeZ = rt.safeZones[0]?.z ?? 12.9;
               this.playerPos.x = THREE.MathUtils.lerp(this.playerPos.x, safeX, 0.35);
               this.playerPos.z = THREE.MathUtils.lerp(this.playerPos.z, safeZ, 0.35);
               sound3d.playAlertCue();
@@ -4390,6 +5909,30 @@ export class WorldEngine {
       ? `${nearbyGrade4Node.id}:${this.carriedCrystalId ?? ''}`
       : null;
 
+    const g5Node = this.findNearestGrade5Node();
+    const nearbyGrade5Node: Grade5NearbyAction | null = g5Node
+      ? {
+          id: g5Node.id,
+          kind: g5Node.kind,
+          bab: g5Node.bab,
+          label: g5Node.label,
+          dist: Math.hypot(g5Node.x - this.playerPos.x, g5Node.z - this.playerPos.z),
+        }
+      : null;
+    const g5Key = nearbyGrade5Node ? nearbyGrade5Node.id : null;
+
+    const g6Node = this.findNearestGrade6Node();
+    const nearbyGrade6Node: Grade6NearbyAction | null = g6Node
+      ? {
+          id: g6Node.id,
+          kind: g6Node.kind,
+          bab: g6Node.bab,
+          label: g6Node.label,
+          dist: Math.hypot(g6Node.x - this.playerPos.x, g6Node.z - this.playerPos.z),
+        }
+      : null;
+    const g6Key = nearbyGrade6Node ? nearbyGrade6Node.id : null;
+
     const carriedHud: Grade1HudCarried | null = this.carriedItem
       ? {
           id: this.carriedItem.id,
@@ -4400,29 +5943,167 @@ export class WorldEngine {
         }
       : null;
 
-    // Track current Grade 1 open-world region & emit discovery reward when entering new region
+    // Grade 2 step-play music bars, PJOK hurdles & balance beam
+    if (this.grade2Runtime && !this.activeInterior && this.grade1Bag) {
+      if (this.grade1StepNoteCooldown > 0) this.grade1StepNoteCooldown -= dt;
+      const g2Bag = this.grade1Bag;
+      for (const node of this.grade2Runtime.customNodes) {
+        if (node.category === 'hurdle' && !node.completed) {
+          const dH = Math.hypot(node.x - this.playerPos.x, node.z - this.playerPos.z);
+          if (dH < 1.35 && !this.onGround && this.playerPos.y > groundY + 0.28) {
+            node.completed = true;
+            g2Bag.hurdlesJumped += 1;
+            if (node.statusMesh) {
+              (node.statusMesh.material as THREE.MeshStandardMaterial).color.setHex(0xfacc15);
+            }
+            sound3d.playCoin();
+            this.spawnDustBurst(node.x, groundY + 0.8, node.z, 8, 0xfacc15);
+            this.callbacks.onGrade1Event?.({
+              type: 'custom-interact',
+              message: `Lompatan gawang PJOK ke-${g2Bag.hurdlesJumped} berhasil! (+8 Koin, +12 XP)`,
+              rewardCoins: 8,
+              rewardScore: 40,
+              rewardXp: 12,
+              bagState: structuredClone(g2Bag),
+            });
+          }
+        } else if (node.category === 'balance-beam' && !node.completed) {
+          const dB = Math.hypot(node.x - this.playerPos.x, node.z - this.playerPos.z);
+          if (dB < 2.1 && hasMove) {
+            this.grade1BalanceTimer += dt;
+            if (this.grade1BalanceTimer >= 0.7) {
+              node.completed = true;
+              g2Bag.balanceSuccess = true;
+              if (node.statusMesh) {
+                (node.statusMesh.material as THREE.MeshStandardMaterial).color.setHex(0x10b981);
+              }
+              sound3d.playMissionComplete();
+              this.spawnDustBurst(node.x, groundY + 0.8, node.z, 10, 0x10b981);
+              this.callbacks.onGrade1Event?.({
+                type: 'custom-interact',
+                message: 'Hebat! Kamu menjaga keseimbangan di Balok Titian! (+12 Koin, +18 XP)',
+                rewardCoins: 12,
+                rewardScore: 60,
+                rewardXp: 18,
+                bagState: structuredClone(g2Bag),
+              });
+            }
+          }
+        } else if (
+          node.category === 'music-bar' &&
+          this.grade1StepNoteCooldown <= 0 &&
+          this.onGround
+        ) {
+          const dM = Math.hypot(node.x - this.playerPos.x, node.z - this.playerPos.z);
+          if (dM < 0.72) {
+            this.grade1StepNoteCooldown = 0.28;
+            const idx = node.noteIndex ?? 0;
+            sound3d.playInstrumentNote(
+              idx,
+              this.config.grade1Context?.subjectId === 'muatan-lokal' ? 'angklung' : 'xylophone'
+            );
+            g2Bag.musicNotesPlayed += 1;
+            if (node.statusMesh) {
+              node.statusMesh.position.y = groundY + 0.08;
+              window.setTimeout(() => {
+                if (!this.disposed && node.statusMesh) node.statusMesh.position.y = groundY + 0.11;
+              }, 140);
+            }
+          }
+        }
+      }
+    }
+
+    // Track current Grade 1 & Grade 2 open-world region & next target compass
     let currentRegionId: Grade1RegionId | undefined;
     let currentRegionName: string | undefined;
+    let nextTargetRegionId: Grade1RegionId | undefined;
+    let nextTargetRegionName: string | undefined;
+    let nextTargetDist: number | undefined;
+    let nextTargetAngle: number | undefined;
     if (this.grade === 1) {
       const checkX = this.activeInterior ? this.savedExteriorPos.x : this.playerPos.x;
       const checkZ = this.activeInterior ? this.savedExteriorPos.z : this.playerPos.z;
       const reg = findGrade1RegionAt(checkX, checkZ);
       currentRegionId = reg.id;
       currentRegionName = reg.name;
+      const g1Prog = getGrade1RegionProgress(this.grade1CompletedRegions);
+      const targetReg = g1Prog.nextTargetRegion;
+      nextTargetRegionId = targetReg.id;
+      nextTargetRegionName = g1Prog.allCompleted
+        ? 'Semua 7 Kawasan Tuntas!'
+        : targetReg.name;
+      nextTargetDist = Math.round(
+        Math.hypot(targetReg.spawnX - checkX, targetReg.spawnZ - checkZ)
+      );
+      const worldBearing = Math.atan2(targetReg.spawnX - checkX, targetReg.spawnZ - checkZ);
+      nextTargetAngle = worldBearing - this.camYaw + Math.PI;
       if (!this.discoveredRegionIds.has(reg.id)) {
         this.discoveredRegionIds.add(reg.id);
         this.callbacks.onGrade1Event?.({
           type: 'discover-region',
           regionId: reg.id,
-          message: `Menemukan Kawasan Baru: ${reg.name}! (${reg.subtitle})`,
+          message: `Tiba di ${reg.name}! ${reg.subtitle}`,
           rewardCoins: 10,
           rewardScore: 50,
           rewardXp: 15,
         });
       }
+    } else if (this.grade === 2) {
+      const checkX = this.activeInterior ? this.savedExteriorPos.x : this.playerPos.x;
+      const checkZ = this.activeInterior ? this.savedExteriorPos.z : this.playerPos.z;
+      const pg = getPlaygroundAnchor(2);
+      if (Math.hypot(checkX - pg.x, checkZ - pg.z) < 20) {
+        currentRegionId = 'taman-bermain';
+        currentRegionName = 'Taman Bermain Ceria';
+      } else {
+        const reg2 = findGrade2RegionAt(checkX, checkZ);
+        currentRegionId = reg2.id as unknown as Grade1RegionId;
+        currentRegionName = reg2.name;
+        if (!this.discoveredRegionIds.has(reg2.id as unknown as Grade1RegionId)) {
+          this.discoveredRegionIds.add(reg2.id as unknown as Grade1RegionId);
+          this.callbacks.onGrade1Event?.({
+            type: 'discover-region',
+            regionId: reg2.id as unknown as Grade1RegionId,
+            message: `Menjelajahi Kawasan Kelas 2: ${reg2.name}! (${reg2.subtitle})`,
+            rewardCoins: 0,
+            rewardScore: 0,
+            rewardXp: 10,
+          });
+        }
+      }
+    } else if (this.grade >= 3 && this.grade <= 6) {
+      const checkX = this.playerPos.x;
+      const checkZ = this.playerPos.z;
+      const pg = getPlaygroundAnchor(this.grade);
+      if (Math.hypot(checkX - pg.x, checkZ - pg.z) < 20) {
+        currentRegionId = 'taman-bermain';
+        currentRegionName = 'Taman Bermain Ceria';
+      } else {
+        const locs =
+          this.grade === 3
+            ? GRADE3_LOCATIONS
+            : this.grade === 4
+            ? GRADE4_LOCATIONS
+            : this.grade === 5
+            ? GRADE5_LOCATIONS
+            : GRADE6_LOCATIONS;
+        let closest = locs[0];
+        let bestD = Infinity;
+        for (const loc of locs) {
+          const d = Math.hypot(checkX - loc.x, checkZ - loc.z);
+          if (d < bestD) {
+            bestD = d;
+            closest = loc;
+          }
+        }
+        currentRegionName = closest.name;
+        currentRegionId = `bab-${closest.bab}` as unknown as Grade1RegionId;
+      }
     }
 
     const currentSeatId = this.activeSeat?.id ?? null;
+    const currentRideKind = this.getActivePlaygroundRideKind();
     if (
       this.hudThrottle > 0.1 ||
       motionState !== this.lastMotion ||
@@ -4432,10 +6113,13 @@ export class WorldEngine {
       g2Key !== this.lastNearbyG2NodeKey ||
       g3Key !== this.lastNearbyG3NodeKey ||
       g4Key !== this.lastNearbyG4NodeKey ||
+      g5Key !== this.lastNearbyG5NodeKey ||
+      g6Key !== this.lastNearbyG6NodeKey ||
       (carriedHud?.id ?? null) !== this.lastCarriedId ||
       (currentRegionId ?? null) !== this.lastRegionId ||
       currentSeatId !== this.lastSeatedId ||
-      this.playerAnimState !== this.lastForcedPose
+      this.playerAnimState !== this.lastForcedPose ||
+      currentRideKind !== this.lastRideKind
     ) {
       this.hudThrottle = 0;
       this.lastMotion = motionState;
@@ -4445,10 +6129,13 @@ export class WorldEngine {
       this.lastNearbyG2NodeKey = g2Key;
       this.lastNearbyG3NodeKey = g3Key;
       this.lastNearbyG4NodeKey = g4Key;
+      this.lastNearbyG5NodeKey = g5Key;
+      this.lastNearbyG6NodeKey = g6Key;
       this.lastCarriedId = carriedHud?.id ?? null;
       this.lastRegionId = currentRegionId ?? null;
       this.lastSeatedId = currentSeatId;
       this.lastForcedPose = this.playerAnimState;
+      this.lastRideKind = currentRideKind;
       this.callbacks.onHudTick({
         motionState,
         nearbyNpc,
@@ -4465,15 +6152,22 @@ export class WorldEngine {
         nearbyGrade2Node,
         nearbyGrade3Node,
         nearbyGrade4Node,
+        nearbyGrade5Node,
+        nearbyGrade6Node,
         carriedCrystalLabel: this.carriedCrystalLabel,
         currentRegionId,
         currentRegionName,
+        nextTargetRegionId,
+        nextTargetRegionName,
+        nextTargetDist,
+        nextTargetAngle,
         activeInteriorId: this.activeInterior?.id ?? null,
         activeInteriorName: this.activeInterior?.title ?? null,
         isSeated: Boolean(this.activeSeat),
         activeSeatLabel: this.activeSeat?.label ?? null,
         activeSeatContext: this.activeSeat?.locationContext ?? null,
         activePoseState: this.playerAnimState,
+        activeRideKind: currentRideKind,
       });
     }
   }
@@ -4581,6 +6275,9 @@ export class WorldEngine {
     const activeRel = this.config.grade1Context?.religion;
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
+      if (npc.def.id === 'g1-pg-budi' && this.activeSeesawRide?.active) {
+        continue;
+      }
       if (npc.rig.indicator) {
         npc.rig.indicator.rotation.y += dt * 2.2;
         npc.rig.indicator.position.y = 2.45 + Math.sin(elapsed * 3.0 + i) * 0.1;
@@ -4601,8 +6298,11 @@ export class WorldEngine {
       npc.rig.root.rotation.y += diff * (1 - Math.exp(-6 * dt));
 
       const ov = this.npcAnimOverrides.get(npc.def.id);
+      const isCoopSwingBuddy = Boolean(this.activeSwingRide?.active && this.activeSwingRide.coopNpcId === npc.def.id);
       const npcState: CharacterAnimState = ov
         ? ov.state
+        : isCoopSwingBuddy
+        ? 'clapping'
         : this.talkingNpcId === npc.def.id
         ? 'talking'
         : dist < 4.5
@@ -4651,6 +6351,10 @@ export class WorldEngine {
             npc.rig.root.position.z += (wdz / wDist) * step;
             npc.def.x = npc.rig.root.position.x;
             npc.def.z = npc.rig.root.position.z;
+            if (npc.circleCollider) {
+              npc.circleCollider.x = npc.def.x;
+              npc.circleCollider.z = npc.def.z;
+            }
             const walkYaw = Math.atan2(wdx, wdz);
             let yDiff = walkYaw - npc.rig.root.rotation.y;
             while (yDiff > Math.PI) yDiff -= Math.PI * 2;
@@ -4710,10 +6414,230 @@ export class WorldEngine {
       });
     }
 
-    // Animate Grade 1 playground rides, pickup bobbing, hinged exterior doors & pedestal beacons
+    // Animate shared Taman Bermain rides, soccer ball & interactive booth orbs across Grades 1–6
+    const sharedPlayground =
+      this.grade1Runtime?.playground ?? this.linearExtrasRuntime?.playground;
+    if (sharedPlayground && !this.activeInterior) {
+      let swingBoost = 0;
+      if (this.grade1Runtime) {
+        this.grade1Runtime.swingBoost = Math.max(0, this.grade1Runtime.swingBoost - dt * 0.18);
+        swingBoost = this.grade1Runtime.swingBoost;
+      } else {
+        this.linearSwingBoost = Math.max(0, this.linearSwingBoost - dt * 0.18);
+        swingBoost = this.linearSwingBoost;
+      }
+      if (sharedPlayground.swingPivot && !this.activeSwingRide?.active) {
+        sharedPlayground.swingPivot.rotation.x = Math.sin(elapsed * 2.1) * (0.28 + swingBoost);
+      }
+      if (sharedPlayground.seesawBeam && !this.activeSeesawRide?.active) {
+        const tilt = Math.sin(elapsed * 1.6) * 0.22;
+        sharedPlayground.seesawBeam.rotation.z = tilt;
+        const ss = sharedPlayground.seesaw;
+        const bRig = ss?.buddyRig;
+        if (ss && bRig) {
+          bRig.root.position.set(ss.buddyStandingPos.x, ss.buddyStandingPos.y, ss.buddyStandingPos.z);
+          if (!ss.buddyNpcId) {
+            bRig.root.rotation.y = -Math.PI * 0.5;
+            applyCharacterPose(bRig, {
+              state: 'greet',
+              elapsed,
+              dt,
+              heroScale: this.grade === 1 ? 0.85 : 1,
+            });
+          }
+        }
+      }
+      if (sharedPlayground.playgroundStars?.length) {
+        if (this.playgroundStarRespawnTimer > 0) {
+          this.playgroundStarRespawnTimer = Math.max(0, this.playgroundStarRespawnTimer - dt);
+          if (this.playgroundStarRespawnTimer === 0) {
+            sharedPlayground.playgroundStars.forEach((st) => {
+              st.collected = false;
+              st.mesh.visible = true;
+            });
+          }
+        }
+        sharedPlayground.playgroundStars.forEach((st, idx) => {
+          if (st.collected) return;
+          st.mesh.rotation.y += dt * 2.2;
+          st.mesh.position.y = st.y + Math.sin(elapsed * 3.0 + idx) * 0.16;
+        });
+      }
+      if (this.playgroundObstacleResetTimer > 0 && sharedPlayground.obstacles?.length) {
+        this.playgroundObstacleResetTimer = Math.max(0, this.playgroundObstacleResetTimer - dt);
+        if (this.playgroundObstacleResetTimer === 0) {
+          sharedPlayground.obstacles.forEach((obs) => {
+            obs.completed = false;
+            (obs.mesh.material as THREE.MeshStandardMaterial).emissive.setHex(0x000000);
+            (obs.mesh.material as THREE.MeshStandardMaterial).emissiveIntensity = 0;
+          });
+        }
+      }
+      if (sharedPlayground.trampoline) {
+        const baseY = this.grade === 1 ? 0.34 : 0.44;
+        if (sharedPlayground.trampoline.bounceAnim > 0) {
+          sharedPlayground.trampoline.bounceAnim = Math.max(
+            0,
+            sharedPlayground.trampoline.bounceAnim - dt * 3.5
+          );
+          sharedPlayground.trampoline.padMesh.position.y =
+            baseY - Math.sin(sharedPlayground.trampoline.bounceAnim * Math.PI) * 0.1;
+        } else {
+          sharedPlayground.trampoline.padMesh.position.y = baseY;
+        }
+      }
+      if (sharedPlayground.soccerBall) {
+        const ball = sharedPlayground.soccerBall;
+        const nodesList =
+          this.grade1Runtime?.interactiveNodes ?? this.linearExtrasRuntime?.interactiveNodes ?? [];
+        const ballNode = nodesList.find((n) => n.id === 'pg-soccer-ball');
+        const pgAnchor = getPlaygroundAnchor(this.grade);
+        const minBallX = pgAnchor.x - 8.5;
+        const maxBallX = pgAnchor.x + 14.5;
+        const minBallZ = pgAnchor.z - 6.0;
+        const maxBallZ = pgAnchor.z + 12.0;
+        if (ball.goalCooldown > 0) {
+          ball.goalCooldown = Math.max(0, ball.goalCooldown - dt);
+          if (ball.goalCooldown === 0) {
+            ball.x = ball.homeX;
+            ball.z = ball.homeZ;
+            ball.vx = 0;
+            ball.vz = 0;
+          }
+        } else {
+          const dBall = Math.hypot(ball.x - this.playerPos.x, ball.z - this.playerPos.z);
+          if (dBall < 0.85 && Math.hypot(ball.vx, ball.vz) < 2.2) {
+            const dx = ball.x - this.playerPos.x;
+            const dz = ball.z - this.playerPos.z;
+            const len = Math.max(0.01, Math.hypot(dx, dz));
+            ball.vx = (dx / len) * 8.2;
+            ball.vz = (dz / len) * 8.2;
+            sound3d.playLand();
+          }
+          ball.x += ball.vx * dt;
+          ball.z += ball.vz * dt;
+          ball.vx *= Math.exp(-2.4 * dt);
+          ball.vz *= Math.exp(-2.4 * dt);
+          if (ball.x < minBallX) {
+            ball.x = minBallX;
+            ball.vx = Math.abs(ball.vx) * 0.7;
+          } else if (ball.x > maxBallX) {
+            ball.x = maxBallX;
+            ball.vx = -Math.abs(ball.vx) * 0.7;
+          }
+          if (ball.z < minBallZ) {
+            ball.z = minBallZ;
+            ball.vz = Math.abs(ball.vz) * 0.7;
+          } else if (ball.z > maxBallZ) {
+            ball.z = maxBallZ;
+            ball.vz = -Math.abs(ball.vz) * 0.7;
+          }
+          if (
+            ball.z >= ball.goalCenterZ - 0.35 &&
+            ball.z <= ball.goalCenterZ + 1.4 &&
+            Math.abs(ball.x - ball.goalCenterX) < ball.goalHalfWidth
+          ) {
+            ball.goalCooldown = 1.6;
+            ball.vx = 0;
+            ball.vz = 0;
+            sound3d.playMissionComplete();
+            this.spawnDustBurst(ball.x, ball.y + 0.4, ball.z, 12, 0xfbbf24);
+            this.callbacks.onGrade1Event?.({
+              type: 'goal',
+              message: 'GOOOL! Tendangan hebat di Lapangan Bola Taman Bermain!',
+              rewardCoins: 0,
+              rewardScore: 0,
+              rewardXp: 0,
+            });
+          }
+        }
+        ball.y = getWalkableHeight(ball.x, ball.z, this.grade) + 0.34;
+        ball.mesh.position.set(ball.x, ball.y, ball.z);
+        ball.mesh.rotation.x += ball.vz * dt * 2.2;
+        ball.mesh.rotation.z -= ball.vx * dt * 2.2;
+        if (ballNode) {
+          ballNode.x = ball.x;
+          ballNode.z = ball.z;
+        }
+      }
+      if (sharedPlayground.carousel && !this.activeCarouselRide?.active) {
+        const car = sharedPlayground.carousel;
+        car.spinGroup.rotation.y += car.speed * dt;
+      }
+      if (sharedPlayground.ballPit) {
+        const pit = sharedPlayground.ballPit;
+        if (pit.respawnTimer > 0) {
+          pit.respawnTimer = Math.max(0, pit.respawnTimer - dt);
+          if (pit.respawnTimer === 0) {
+            pit.balls.forEach((b) => {
+              b.collected = false;
+              b.mesh.visible = true;
+            });
+          }
+        }
+        pit.balls.forEach((b, idx) => {
+          if (!b.collected) b.mesh.position.y = b.y + Math.sin(elapsed * 3.2 + idx) * 0.08;
+        });
+      }
+      if (sharedPlayground.pondFish?.length) {
+        sharedPlayground.pondFish.forEach((fish) => {
+          const ang = elapsed * fish.speed + fish.phase;
+          const fx = fish.centerX + Math.cos(ang) * fish.radius;
+          const fz = fish.centerZ + Math.sin(ang) * fish.radius;
+          fish.mesh.position.set(fx, fish.centerY, fz);
+          fish.mesh.rotation.y = -ang;
+        });
+      }
+      if (sharedPlayground.leverGates?.length) {
+        sharedPlayground.leverGates.forEach((gate) => {
+          const targetY = gate.opened ? gate.openY : gate.closedY;
+          gate.doorLeaf.position.y = THREE.MathUtils.damp(gate.doorLeaf.position.y, targetY, 6, dt);
+        });
+      }
+      if (sharedPlayground.movingPlatforms?.length) {
+        sharedPlayground.movingPlatforms.forEach((mp) => {
+          const prevX = mp.mesh.position.x;
+          const prevZ = mp.mesh.position.z;
+          const offset = Math.sin(elapsed * mp.speed + mp.phase);
+          const nextX = mp.baseX + offset * mp.ampX;
+          const nextZ = mp.baseZ + offset * mp.ampZ;
+          mp.mesh.position.set(nextX, mp.baseY, nextZ);
+          if (
+            Math.abs(this.playerPos.x - nextX) <= mp.halfW + 0.25 &&
+            Math.abs(this.playerPos.z - nextZ) <= mp.halfD + 0.25 &&
+            this.playerPos.y >= mp.topY - 0.55
+          ) {
+            this.playerPos.x += nextX - prevX;
+            this.playerPos.z += nextZ - prevZ;
+          }
+        });
+      }
+    }
+
+    if (this.linearExtrasRuntime && !this.activeInterior) {
+      for (const door of this.linearExtrasRuntime.doorTriggers) {
+        if (!door.doorLeafGroup) continue;
+        const dDoor = Math.hypot(door.entryX - this.playerPos.x, door.entryZ - this.playerPos.z);
+        const targetOpenRot = dDoor < 4.6 ? -1.35 : 0;
+        door.doorLeafGroup.rotation.y = THREE.MathUtils.lerp(
+          door.doorLeafGroup.rotation.y,
+          targetOpenRot,
+          Math.min(1, 8 * dt)
+        );
+      }
+      const lxNodes = this.linearExtrasRuntime.interactiveNodes;
+      for (let i = 0; i < lxNodes.length; i++) {
+        const node = lxNodes[i];
+        if (node.statusMesh) {
+          node.statusMesh.rotation.y += dt * 1.9;
+          node.statusMesh.position.y = 1.65 + Math.sin(elapsed * 2.6 + i) * 0.08;
+        }
+      }
+    }
+
+    // Animate Grade 1 pickup bobbing, hinged exterior doors & pedestal beacons
     if (this.grade1Runtime && !this.activeInterior) {
       const rt = this.grade1Runtime;
-      rt.swingBoost = Math.max(0, rt.swingBoost - dt * 0.18);
       for (let i = 0; i < rt.doorTriggers.length; i++) {
         const door = rt.doorTriggers[i];
         if (!door.doorLeafGroup) continue;
@@ -4724,22 +6648,6 @@ export class WorldEngine {
           targetOpenRot,
           Math.min(1, 8 * dt)
         );
-      }
-      if (rt.swingPivot) {
-        rt.swingPivot.rotation.x = Math.sin(elapsed * 2.1) * (0.28 + rt.swingBoost);
-      }
-      if (rt.seesawBeam) {
-        rt.seesawBeam.rotation.z = Math.sin(elapsed * 1.6) * 0.22;
-      }
-
-      if (rt.trampoline) {
-        if (rt.trampoline.bounceAnim > 0) {
-          rt.trampoline.bounceAnim = Math.max(0, rt.trampoline.bounceAnim - dt * 3.5);
-          rt.trampoline.padMesh.position.y =
-            0.34 - Math.sin(rt.trampoline.bounceAnim * Math.PI) * 0.1;
-        } else {
-          rt.trampoline.padMesh.position.y = 0.34;
-        }
       }
 
       for (let i = 0; i < rt.pickups.length; i++) {
@@ -4770,6 +6678,54 @@ export class WorldEngine {
       for (let i = 0; i < rt.safeZones.length; i++) {
         const sz = rt.safeZones[i];
         sz.ringMesh.scale.setScalar(1 + Math.sin(elapsed * 3 + i) * 0.03);
+      }
+
+      // 3D Floating Destination Compass Arrow for Grade 1
+      if (this.grade1GuideArrow) {
+        const prog = getGrade1RegionProgress(this.grade1CompletedRegions);
+        const target = prog.nextTargetRegion;
+        const distToTarget = Math.hypot(
+          target.spawnX - this.playerPos.x,
+          target.spawnZ - this.playerPos.z
+        );
+        const showArrow = !prog.allCompleted && distToTarget > 6.5;
+        this.grade1GuideArrow.visible = showArrow;
+        if (showArrow) {
+          this.grade1GuideArrow.position.set(
+            this.playerPos.x,
+            this.playerPos.y + 2.35 + Math.sin(elapsed * 3.5) * 0.1,
+            this.playerPos.z
+          );
+          this.grade1GuideArrow.rotation.y = Math.atan2(
+            target.spawnX - this.playerPos.x,
+            target.spawnZ - this.playerPos.z
+          );
+        }
+      }
+    } else if (this.grade1GuideArrow) {
+      this.grade1GuideArrow.visible = false;
+    }
+
+    // Animate Grade 2 hinged exterior doors & custom station orbs
+    if (this.grade2Runtime && !this.activeInterior) {
+      const g2 = this.grade2Runtime;
+      for (let i = 0; i < g2.doorTriggers.length; i++) {
+        const door = g2.doorTriggers[i];
+        if (!door.doorLeafGroup) continue;
+        const dDoor = Math.hypot(door.entryX - this.playerPos.x, door.entryZ - this.playerPos.z);
+        const targetOpenRot = dDoor < 4.6 ? -1.35 : 0;
+        door.doorLeafGroup.rotation.y = THREE.MathUtils.lerp(
+          door.doorLeafGroup.rotation.y,
+          targetOpenRot,
+          Math.min(1, 8 * dt)
+        );
+      }
+      for (let i = 0; i < g2.customNodes.length; i++) {
+        const node = g2.customNodes[i];
+        if (node.statusMesh && node.category !== 'music-bar' && node.category !== 'hurdle' && node.category !== 'balance-beam') {
+          node.statusMesh.rotation.y += dt * 1.9;
+          node.statusMesh.position.y = 1.65 + Math.sin(elapsed * 2.6 + i) * 0.08;
+        }
       }
     }
 
@@ -4903,6 +6859,30 @@ export class WorldEngine {
       if (this.carriedCrystalMesh) {
         this.carriedCrystalMesh.rotation.y += dt * 2.8;
       }
+    }
+
+    // Animate Grade 5 wind turbine rotors & scientific observatory beacons
+    if (this.grade5Runtime) {
+      const rt = this.grade5Runtime;
+      rt.rotorParts.forEach((rp) => {
+        rp.rotation.z -= dt * 2.4;
+      });
+      rt.orbitParts.forEach((op, idx) => {
+        op.rotation.y += dt * (1.4 + (idx % 3) * 0.4);
+      });
+    }
+
+    // Animate Grade 6 Solar System Planetarium orbits & royal beacons
+    if (this.grade6Runtime) {
+      const rt = this.grade6Runtime;
+      rt.planetPivots.forEach((pp) => {
+        if (pp.speed > 0) {
+          pp.pivot.rotation.y += dt * pp.speed;
+        }
+      });
+      rt.beaconByBab.forEach((mesh) => {
+        mesh.rotation.y += dt * 1.9;
+      });
     }
 
     // Subtle floating atmospheric motes

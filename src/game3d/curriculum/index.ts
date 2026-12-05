@@ -1,20 +1,31 @@
-import { GradeNumber, ReligionId, SubjectId } from '../inventoryData';
+import { GradeNumber, LocalRegionId, ReligionId, SubjectId } from '../inventoryData';
 import { getAgamaChaptersForGrade } from './agama';
 import { GRADE_1_CHAPTERS } from './grade1';
 import { GRADE_2_CHAPTERS } from './grade2';
+import { GRADE_2_IPAS_AND_EXTRA_CHAPTERS } from './grade2Ipas';
 import { GRADE_3_CHAPTERS } from './grade3';
 import { GRADE_4_CHAPTERS } from './grade4';
 import { GRADE_5_CHAPTERS } from './grade5';
 import { GRADE_6_CHAPTERS } from './grade6';
 import { QuestionItem, SubjectChapter } from './types';
 import { enrichGrade1Chapter } from './grade1Variations';
+import { enrichGrade2Chapter } from './grade2Variations';
+
+function enrichChapter(ch: SubjectChapter, localRegion: LocalRegionId = 'jawa'): SubjectChapter {
+  if (ch.grade === 1) return enrichGrade1Chapter(ch);
+  if (ch.grade === 2) return enrichGrade2Chapter(ch, localRegion);
+  return ch;
+}
 
 export * from './types';
 export { ALL_AGAMA_TEMPLATES, getAgamaChaptersForGrade } from './agama';
+export * from './grade2Enricher';
+export { GRADE2_MULOK_REGION_PACKS, getGrade2SubjectMentorInfo } from './grade2SubmateriBank';
 
 export const STATIC_CURRICULUM_CHAPTERS: SubjectChapter[] = [
   ...GRADE_1_CHAPTERS,
   ...GRADE_2_CHAPTERS,
+  ...GRADE_2_IPAS_AND_EXTRA_CHAPTERS,
   ...GRADE_3_CHAPTERS,
   ...GRADE_4_CHAPTERS,
   ...GRADE_5_CHAPTERS,
@@ -24,18 +35,19 @@ export const STATIC_CURRICULUM_CHAPTERS: SubjectChapter[] = [
 export function getSubjectChapters(
   grade: GradeNumber,
   subjectId: SubjectId,
-  religion: ReligionId = 'islam'
+  religion: ReligionId = 'islam',
+  localRegion: LocalRegionId = 'jawa'
 ): SubjectChapter[] {
   if (subjectId === 'agama') {
     return getAgamaChaptersForGrade(grade, religion)
       .sort((a, b) => a.chapterNumber - b.chapterNumber)
-      .map(enrichGrade1Chapter);
+      .map((c) => enrichChapter(c, localRegion));
   }
   return STATIC_CURRICULUM_CHAPTERS.filter(
     (c) => c.grade === grade && c.subjectId === subjectId
   )
     .sort((a, b) => a.chapterNumber - b.chapterNumber)
-    .map(enrichGrade1Chapter);
+    .map((c) => enrichChapter(c, localRegion));
 }
 
 export function getChapterById(
@@ -43,7 +55,7 @@ export function getChapterById(
   religion: ReligionId = 'islam'
 ): SubjectChapter | undefined {
   const foundStatic = STATIC_CURRICULUM_CHAPTERS.find((c) => c.id === chapterId);
-  if (foundStatic) return enrichGrade1Chapter(foundStatic);
+  if (foundStatic) return enrichChapter(foundStatic);
 
   // Dynamic match for Agama ID pattern: g{grade}-agama-{rel}-{ch}
   const match = /^g([1-6])-agama-([a-z]+)-([1-9])$/.exec(chapterId);
@@ -51,12 +63,12 @@ export function getChapterById(
     const grade = Number(match[1]) as GradeNumber;
     const rel = match[2] as ReligionId;
     const foundAgama = getAgamaChaptersForGrade(grade, rel).find((c) => c.id === chapterId);
-    return foundAgama ? enrichGrade1Chapter(foundAgama) : undefined;
+    return foundAgama ? enrichChapter(foundAgama) : undefined;
   }
 
   for (const g of [1, 2, 3, 4, 5, 6] as GradeNumber[]) {
     const ag = getAgamaChaptersForGrade(g, religion).find((c) => c.id === chapterId);
-    if (ag) return enrichGrade1Chapter(ag);
+    if (ag) return enrichChapter(ag);
   }
   return undefined;
 }
@@ -131,7 +143,7 @@ export function getCombinedGradeExamQuestions(
   if (englishEnabled) {
     subjectList.push({ id: 'bahasa-inggris', name: 'Bahasa Inggris' });
   }
-  if (grade === 1) {
+  if (grade === 1 || grade === 2) {
     subjectList.push({ id: 'muatan-lokal', name: 'Muatan Lokal & Budaya Daerah' });
   }
 

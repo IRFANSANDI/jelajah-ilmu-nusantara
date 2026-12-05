@@ -1,6 +1,50 @@
 export type GradeNumber = 1 | 2 | 3 | 4 | 5 | 6;
 
-export type HeroStyleId = 'bima' | 'sari';
+export type HeroStyleId = 'bima' | 'sari' | 'rafi' | 'nadia';
+
+export interface HeroCharacterMeta {
+  id: HeroStyleId;
+  name: string;
+  genderLabel: 'Laki-laki' | 'Perempuan';
+  shortDesc: string;
+  accentHex: string;
+  badgeBg: string;
+}
+
+export const HERO_CHARACTERS: HeroCharacterMeta[] = [
+  {
+    id: 'bima',
+    name: 'Bima',
+    genderLabel: 'Laki-laki',
+    shortDesc: 'Penjelajah pemberani dengan rompi petualang & syal merah putih.',
+    accentHex: '#0284C7',
+    badgeBg: 'bg-sky-600',
+  },
+  {
+    id: 'sari',
+    name: 'Sari',
+    genderLabel: 'Perempuan',
+    shortDesc: 'Siswi ceria berambut kuncir pita emas yang gemar membaca peta.',
+    accentHex: '#F97316',
+    badgeBg: 'bg-orange-500',
+  },
+  {
+    id: 'rafi',
+    name: 'Rafi',
+    genderLabel: 'Laki-laki',
+    shortDesc: 'Anak kreatif berambut ikal rapi dengan semangat olahraga & sains.',
+    accentHex: '#7C3AED',
+    badgeBg: 'bg-violet-600',
+  },
+  {
+    id: 'nadia',
+    name: 'Nadia',
+    genderLabel: 'Perempuan',
+    shortDesc: 'Sahabat santun berkerudung biru langit yang teliti di kelas & lab.',
+    accentHex: '#1D4ED8',
+    badgeBg: 'bg-blue-700',
+  },
+];
 
 export type ReligionId =
   | 'islam'
@@ -202,8 +246,8 @@ export function getSubjectsForGrade(
 ): SubjectMeta[] {
   return SUBJECTS.filter((s) => {
     if (!includeEnglish && s.id === 'bahasa-inggris') return false;
-    if (s.id === 'ipas') return grade === 1 || grade >= 3;
-    if (s.id === 'muatan-lokal') return grade === 1;
+    if (s.id === 'ipas') return true;
+    if (s.id === 'muatan-lokal') return grade === 1 || grade === 2;
     return grade >= s.minGrade;
   });
 }

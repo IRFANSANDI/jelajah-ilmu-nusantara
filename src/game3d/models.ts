@@ -49,11 +49,23 @@ export function getHeroColors(
   religion?: ReligionId,
   localRegion?: LocalRegionId
 ): CharacterColors {
-  const isSari = heroStyle === 'sari';
-  const skin = isSari ? 0xf5cba7 : 0xf1c29b;
-  const hair = isSari ? 0x1e1b4b : 0x1e293b;
+  const isGirl = heroStyle === 'sari' || heroStyle === 'nadia';
+  const skin =
+    heroStyle === 'nadia'
+      ? 0xf7d5ba
+      : heroStyle === 'sari'
+      ? 0xf5cba7
+      : heroStyle === 'rafi'
+      ? 0xe8b48a
+      : 0xf1c29b;
+  const hair =
+    heroStyle === 'rafi'
+      ? 0x0f172a
+      : isGirl
+      ? 0x1e1b4b
+      : 0x1e293b;
 
-  if (grade === 1 && g1Subject) {
+  if ((grade === 1 || (grade === 2 && g1Subject !== 'matematika')) && g1Subject) {
     switch (g1Subject) {
       case 'agama': {
         if (religion === 'islam') {
@@ -118,10 +130,10 @@ export function getHeroColors(
       return {
         skin,
         hair,
-        shirt: isSari ? 0xfef3c7 : 0xfff7ed,
-        vest: 0x059669,
-        pants: 0x1d4ed8,
-        scarf: 0xea580c,
+        shirt: heroStyle === 'nadia' ? 0xe0f2fe : isGirl ? 0xfef3c7 : 0xfff7ed,
+        vest: heroStyle === 'rafi' ? 0x0284c7 : 0x059669,
+        pants: heroStyle === 'rafi' ? 0x4338ca : 0x1d4ed8,
+        scarf: heroStyle === 'nadia' ? 0xf59e0b : 0xea580c,
         hat: 0xd97706,
       };
     case 3:
@@ -129,8 +141,8 @@ export function getHeroColors(
       return {
         skin,
         hair,
-        shirt: 0xd6d3d1,
-        vest: isSari ? 0x0f766e : 0x15803d,
+        shirt: heroStyle === 'nadia' ? 0xf0f9ff : 0xd6d3d1,
+        vest: isGirl ? 0x0f766e : heroStyle === 'rafi' ? 0x0369a1 : 0x15803d,
         pants: 0x78350f,
         scarf: 0xf59e0b,
         hat: 0x065f46,
@@ -141,7 +153,7 @@ export function getHeroColors(
         skin,
         hair,
         shirt: 0xf0f9ff,
-        vest: isSari ? 0x0891b2 : 0x0369a1,
+        vest: isGirl ? 0x0891b2 : heroStyle === 'rafi' ? 0x4f46e5 : 0x0369a1,
         pants: 0x0f172a,
         scarf: 0xf97316,
         hat: 0x0284c7,
@@ -152,7 +164,7 @@ export function getHeroColors(
         skin,
         hair,
         shirt: 0xffffff,
-        vest: isSari ? 0x6366f1 : 0x4f46e5,
+        vest: isGirl ? 0x6366f1 : heroStyle === 'rafi' ? 0x0284c7 : 0x4f46e5,
         pants: 0x1e293b,
         scarf: 0x38bdf8,
         hat: 0x0284c7,
@@ -164,7 +176,7 @@ export function getHeroColors(
         skin,
         hair,
         shirt: 0x1e293b,
-        vest: isSari ? 0x7c3aed : 0x047857,
+        vest: isGirl ? 0x7c3aed : heroStyle === 'rafi' ? 0x1d4ed8 : 0x047857,
         pants: 0x312e81,
         scarf: 0xfbbf24,
         hat: 0xfbbf24,
@@ -367,12 +379,12 @@ export function createCartoonCharacter(
   if (grade === 1) {
     // SD Uniform customized per Grade 1 Subject World!
     const g1Subj = options.grade1Subject;
-    if (options.heroStyle === 'sari') {
+    if (options.heroStyle === 'sari' || options.heroStyle === 'nadia') {
       const skirt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.27, 0.36, 0.26, 14),
+        new THREE.CylinderGeometry(0.27, 0.36, options.heroStyle === 'nadia' ? 0.34 : 0.26, 14),
         pantsMat
       );
-      skirt.position.y = 0.72;
+      skirt.position.y = options.heroStyle === 'nadia' ? 0.68 : 0.72;
       skirt.castShadow = true;
       bodyGroup.add(skirt);
     }
@@ -687,7 +699,14 @@ export function createCartoonCharacter(
     const capeMain = new THREE.Mesh(
       new THREE.BoxGeometry(0.64, 0.92, 0.045),
       new THREE.MeshStandardMaterial({
-        color: options.heroStyle === 'sari' ? 0x9333ea : 0xb91c1c,
+        color:
+          options.heroStyle === 'sari'
+            ? 0x9333ea
+            : options.heroStyle === 'nadia'
+            ? 0x0284c7
+            : options.heroStyle === 'rafi'
+            ? 0xf59e0b
+            : 0xb91c1c,
         roughness: 0.55,
       })
     );
@@ -916,7 +935,22 @@ export function createCartoonCharacter(
   hairCap.castShadow = true;
   headGroup.add(hairCap);
 
-  if (options.heroStyle === 'sari') {
+  if (options.heroStyle === 'nadia') {
+    // Clean modest sky-blue hijab/veil framing face & shoulders
+    const hijabMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.68 });
+    const hijabHood = new THREE.Mesh(
+      new THREE.SphereGeometry(0.355, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.72),
+      hijabMat
+    );
+    hijabHood.position.set(0, 0.35, -0.04);
+    hijabHood.rotation.x = -0.18;
+    const hijabShawl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.21, 0.32, 0.28, 14),
+      hijabMat
+    );
+    hijabShawl.position.set(0, 0.08, -0.02);
+    headGroup.add(hijabHood, hijabShawl);
+  } else if (options.heroStyle === 'sari') {
     if (grade === 2 && !options.isNpc) {
       // Twin village braided pigtails with colorful ribbons!
       [-1, 1].forEach((side) => {
@@ -946,6 +980,12 @@ export function createCartoonCharacter(
       hairTie.position.set(0, 0.38, -0.31);
       headGroup.add(ponytail, hairTie);
     }
+  } else if (options.heroStyle === 'rafi') {
+    // Stylish spiky/wavy front crest hair tuft for Rafi
+    const crestHair = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.16), hairMat);
+    crestHair.position.set(0, 0.54, 0.22);
+    crestHair.rotation.x = -0.25;
+    headGroup.add(crestHair);
   } else if (grade === 2 && !options.isNpc) {
     // Tousled adventurer front hair bangs peeking out beneath the straw caping
     const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.12), hairMat);
@@ -982,7 +1022,7 @@ export function createCartoonCharacter(
         band.position.set(0, 0.52, 0);
         headGroup.add(band);
       } else if (g1Subj === 'agama' && options.religion === 'islam') {
-        if (options.heroStyle === 'sari') {
+        if (options.heroStyle === 'sari' || options.heroStyle === 'nadia') {
           const hijab = new THREE.Mesh(
             new THREE.SphereGeometry(0.355, 16, 14),
             new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72 })
@@ -1437,7 +1477,7 @@ export function createNusantaraHouse(
   return house;
 }
 
-export function createWoodenBridge(woodTex: THREE.CanvasTexture): THREE.Group {
+export function createWoodenBridge(woodTex: THREE.Texture): THREE.Group {
   const bridge = new THREE.Group();
   const plankMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.78 });
   const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 });

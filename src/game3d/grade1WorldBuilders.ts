@@ -12,13 +12,24 @@ import {
   getWalkableHeight,
 } from './terrain';
 import {
+  Grade1PlaygroundGameId,
+  Grade1RegionId,
   Grade1WorldStationSpec,
   LOCAL_REGION_WORLD_META,
   RELIGION_SANCTUARY_META,
 } from './grade1SubjectWorlds';
 
+function mapCustomXZ(x: number, z: number): [number, number] {
+  if (x >= 14) {
+    return [-105 + x * 0.35, 11.5 + z * 0.45];
+  }
+  return [-103 + x * 0.65, 11.5 + z * 0.48];
+}
+
 export interface Grade1InteractiveNode {
   id: string;
+  regionId?: Grade1RegionId;
+  playgroundGameId?: Grade1PlaygroundGameId;
   category: Grade1WorldStationSpec['category'];
   label: string;
   sublabel: string;
@@ -36,6 +47,11 @@ export interface Grade1InteractiveNode {
   englishTranslation?: string;
   plantStage?: 0 | 1 | 2;
   stageMeshes?: THREE.Object3D[];
+  buildStage?: number;
+  buildMeshes?: THREE.Object3D[];
+  gateId?: string;
+  stepIndex?: number;
+  classroomTool?: 'book' | 'raise-hand' | 'pray' | 'ask' | 'note' | 'listen' | 'board';
   detachableFruits?: Array<{
     mesh: THREE.Object3D;
     isRotten: boolean;
@@ -129,13 +145,14 @@ function makePedestalStation(
   sublabel: string,
   bgHex: string,
   colorHex: number,
-  x: number,
-  z: number,
+  rawX: number,
+  rawZ: number,
   detailText: string,
   maxAniso: number,
   disposables: Array<{ dispose: () => void }>,
   propBuilder?: (g: THREE.Group, dis: Array<{ dispose: () => void }>) => void
 ): { node: Grade1InteractiveNode; collider: CircleCollider } {
+  const [x, z] = mapCustomXZ(rawX, rawZ);
   const g = new THREE.Group();
   const y = getWalkableHeight(x, z, 1);
   g.position.set(x, y, z);
@@ -359,7 +376,8 @@ export function buildGrade1CustomWorld(
   const circleColliders: CircleCollider[] = [];
 
   // Shared cozy gazebo / rest pavilion on East Hill so every world feels alive on both sides of the river
-  const addEastGazebo = (gx: number, gz: number, colorHex: number, title: string, bgHex: string) => {
+  const addEastGazebo = (rawGx: number, rawGz: number, colorHex: number, title: string, bgHex: string) => {
+    const [gx, gz] = mapCustomXZ(rawGx, rawGz);
     const gzGroup = new THREE.Group();
     const gy = getRawTerrainHeight(gx, gz, 1);
     gzGroup.position.set(gx, gy - 0.05, gz);
@@ -380,7 +398,7 @@ export function buildGrade1CustomWorld(
     roof.position.y = 3.45;
     roof.castShadow = true;
     gzGroup.add(roof);
-    addSignBanner(gzGroup, title, 'Pos Timur', bgHex, 0, 2.6, 2.2, 2.5, 0.78, maxAniso, disposables);
+    addSignBanner(gzGroup, title, 'Pos Belajar', bgHex, 0, 2.6, 2.2, 2.5, 0.78, maxAniso, disposables);
     root.add(gzGroup);
     circleColliders.push({ x: gx, z: gz, radius: 1.5 });
   };
@@ -388,8 +406,7 @@ export function buildGrade1CustomWorld(
   if (subjectId === 'agama') {
     const rel = RELIGION_SANCTUARY_META[religion];
     const sanctuary = buildAgamaSanctuary(religion, woodTex, maxAniso, disposables);
-    const sx = -16.5;
-    const sz = -4.0;
+    const [sx, sz] = mapCustomXZ(-16.5, -4.0);
     sanctuary.position.set(sx, getRawTerrainHeight(sx, sz, 1) - 0.08, sz);
     sanctuary.rotation.y = 0.25;
     root.add(sanctuary);
@@ -416,9 +433,8 @@ export function buildGrade1CustomWorld(
       circleColliders.push(built.collider);
     });
   } else if (subjectId === 'pancasila') {
-    // Monumen Garuda 5 Sila (-16.5, -4.5)
-    const mx = -16.5;
-    const mz = -4.5;
+    // Monumen Garuda 5 Sila
+    const [mx, mz] = mapCustomXZ(-16.5, -4.5);
     const mon = new THREE.Group();
     mon.position.set(mx, getRawTerrainHeight(mx, mz, 1) - 0.08, mz);
     const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
@@ -458,8 +474,9 @@ export function buildGrade1CustomWorld(
       { id: 'tr-6', label: 'Kardus Bekas', organic: false, x: 24.5, z: -2.0, color: 0xd97706 },
     ];
     trashSpecs.forEach((tr) => {
+      const [tx, tz] = mapCustomXZ(tr.x, tr.z);
       const g = new THREE.Group();
-      g.position.set(tr.x, getWalkableHeight(tr.x, tr.z, 1), tr.z);
+      g.position.set(tx, getWalkableHeight(tx, tz, 1), tz);
       const tMat = new THREE.MeshStandardMaterial({ color: tr.color, roughness: 0.45 });
       disposables.push(tMat);
       const prop = tr.organic
@@ -487,8 +504,8 @@ export function buildGrade1CustomWorld(
         category: 'trash-item',
         label: `Pungut ${tr.label}`,
         sublabel: tr.organic ? 'Sampah Organik' : 'Sampah Anorganik',
-        x: tr.x,
-        z: tr.z,
+        x: tx,
+        z: tz,
         radius: 2.3,
         detailText: `Bagus! Kamu memungut ${tr.label}. Sekarang bawa ke Tong ${
           tr.organic ? 'Hijau (Organik)' : 'Kuning (Anorganik)'
@@ -553,9 +570,8 @@ export function buildGrade1CustomWorld(
     interactiveNodes.push(silaInfo.node);
     circleColliders.push(silaInfo.collider);
   } else if (subjectId === 'matematika') {
-    // Menara Kubus Angka (-17, -5)
-    const kx = -17.0;
-    const kz = -5.0;
+    // Menara Kubus Angka
+    const [kx, kz] = mapCustomXZ(-17.0, -5.0);
     const tower = new THREE.Group();
     tower.position.set(kx, getRawTerrainHeight(kx, kz, 1) - 0.08, kz);
     const blockColors = [0x059669, 0x0284c7, 0xf59e0b, 0xec4899];
@@ -583,8 +599,9 @@ export function buildGrade1CustomWorld(
       { id: 'tree-4', label: 'Pohon Jeruk Timur', x: 20.5, z: 3.8, fruitColor: 0xfb923c, hasRotten: false },
     ];
     treeDefs.forEach((td) => {
+      const [tdx, tdz] = mapCustomXZ(td.x, td.z);
       const tg = new THREE.Group();
-      tg.position.set(td.x, getWalkableHeight(td.x, td.z, 1), td.z);
+      tg.position.set(tdx, getWalkableHeight(tdx, tdz, 1), tdz);
       const trunkMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.85 });
       const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 });
       const goodMat = new THREE.MeshStandardMaterial({ color: td.fruitColor, roughness: 0.35 });
@@ -624,14 +641,14 @@ export function buildGrade1CustomWorld(
         category: 'fruit-tree',
         label: `Petik ${td.label}`,
         sublabel: 'Klik / [E] Petik Buah',
-        x: td.x,
-        z: td.z,
+        x: tdx,
+        z: tdz,
         radius: 2.8,
         detailText: `Kamu memetik buah langsung dari ${td.label}!`,
         mesh: tg,
         detachableFruits: fruits,
       });
-      circleColliders.push({ x: td.x, z: td.z, radius: 0.68 });
+      circleColliders.push({ x: tdx, z: tdz, radius: 0.68 });
     });
 
     // Good vs Rotten Sorting Baskets & Interactive 3D Cube Net Shrine
@@ -699,8 +716,7 @@ export function buildGrade1CustomWorld(
     circleColliders.push(cubeShrine.collider);
   } else if (subjectId === 'ipas') {
     // Pos Peneliti Alam (-18, -5)
-    const px = -18.0;
-    const pz = -5.0;
+    const [px, pz] = mapCustomXZ(-18.0, -5.0);
     const cabin = new THREE.Group();
     cabin.position.set(px, getRawTerrainHeight(px, pz, 1) - 0.08, pz);
     const wMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75 });
@@ -753,8 +769,9 @@ export function buildGrade1CustomWorld(
       { id: 'plot-3', x: -18.0, z: 7.5, label: 'Petak Biji Kacang' },
     ];
     plotCoords.forEach((pc) => {
+      const [pcx, pcz] = mapCustomXZ(pc.x, pc.z);
       const pg = new THREE.Group();
-      pg.position.set(pc.x, getWalkableHeight(pc.x, pc.z, 1), pc.z);
+      pg.position.set(pcx, getWalkableHeight(pcx, pcz, 1), pcz);
       const soilGeo = new THREE.BoxGeometry(1.7, 0.28, 1.7);
       const soilMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.95 });
       disposables.push(soilGeo, soilMat);
@@ -814,8 +831,8 @@ export function buildGrade1CustomWorld(
         category: 'plant-plot',
         label: `Tanam / Siram ${pc.label}`,
         sublabel: 'Tumbuhan Butuh Air & Cahaya',
-        x: pc.x,
-        z: pc.z,
+        x: pcx,
+        z: pcz,
         radius: 2.4,
         detailText: 'Tumbuhan tumbuh dari biji -> tunas -> bunga indah saat disiram teratur dan mendapat cahaya matahari!',
         mesh: pg,
@@ -826,13 +843,14 @@ export function buildGrade1CustomWorld(
 
     // Two Glowing Green Safe Sanctuary Zones protecting against wild forest predators
     const szCoords = [
-      { id: 'safe-west', x: -12.5, z: 3.0, radius: 4.0 },
-      { id: 'safe-east', x: 22.0, z: -2.0, radius: 4.0 },
+      { id: 'safe-west', x: -12.5, z: 3.0, radius: 3.4 },
+      { id: 'safe-east', x: 22.0, z: -2.0, radius: 3.4 },
     ];
     szCoords.forEach((szc) => {
-      const sy = getWalkableHeight(szc.x, szc.z, 1);
+      const [szx, szz] = mapCustomXZ(szc.x, szc.z);
+      const sy = getWalkableHeight(szx, szz, 1);
       const sg = new THREE.Group();
-      sg.position.set(szc.x, sy + 0.04, szc.z);
+      sg.position.set(szx, sy + 0.04, szz);
       const rGeo = new THREE.RingGeometry(szc.radius - 0.35, szc.radius, 36);
       rGeo.rotateX(-Math.PI / 2);
       const rMat = new THREE.MeshBasicMaterial({
@@ -855,7 +873,7 @@ export function buildGrade1CustomWorld(
       sg.add(ringMesh, fillMesh);
       addSignBanner(sg, 'ZONA AMAN HIJAU', 'Berlindung dari Serigala', '#16a34a', 0, 2.7, -szc.radius + 0.6, 2.5, 0.72, maxAniso, disposables);
       root.add(sg);
-      safeZones.push({ id: szc.id, x: szc.x, z: szc.z, radius: szc.radius, ringMesh });
+      safeZones.push({ id: szc.id, x: szx, z: szz, radius: szc.radius, ringMesh });
     });
 
     // Herbivore Feeding Spot
@@ -876,8 +894,9 @@ export function buildGrade1CustomWorld(
     interactiveNodes.push(rabbitFeed.node);
     circleColliders.push(rabbitFeed.collider);
 
-    // Wild Forest Wolf patrolling Northern Forest edge (gentle chase mechanic -> Safe Zone)
-    const buildWolf = (wx: number, wz: number): Grade1PredatorEntity => {
+    // Wild Forest Wolf patrolling Forest edge (gentle chase mechanic -> Safe Zone)
+    const buildWolf = (rawWx: number, rawWz: number): Grade1PredatorEntity => {
+      const [wx, wz] = mapCustomXZ(rawWx, rawWz);
       const wg = new THREE.Group();
       wg.position.set(wx, getWalkableHeight(wx, wz, 1), wz);
       const furMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
@@ -930,18 +949,19 @@ export function buildGrade1CustomWorld(
     };
     predators.push(buildWolf(-12.5, -13.5));
   } else if (subjectId === 'pjok') {
-    // Stadion Olahraga & Papan Gerak Sehat (-18, -5)
+    // Stadion Olahraga & Papan Gerak Sehat
     addEastGazebo(23.0, -7.5, 0xea580c, 'Pos Gizi Sehat', '#ea580c');
 
-    // Colorful oval running track markers + 3 Jumpable Hurdles along west meadow
+    // Colorful oval running track markers + 3 Jumpable Hurdles along clearing
     const hurdleSpots = [
       { id: 'hurdle-1', label: 'Gawang Lompat 1', x: -16.5, z: 6.0, color: 0xea580c },
       { id: 'hurdle-2', label: 'Gawang Lompat 2', x: -12.5, z: 6.0, color: 0x0284c7 },
       { id: 'hurdle-3', label: 'Gawang Lompat 3', x: -8.5, z: 6.0, color: 0x16a34a },
     ];
     hurdleSpots.forEach((hs) => {
+      const [hx, hz] = mapCustomXZ(hs.x, hs.z);
       const hg = new THREE.Group();
-      hg.position.set(hs.x, getWalkableHeight(hs.x, hs.z, 1), hs.z);
+      hg.position.set(hx, getWalkableHeight(hx, hz, 1), hz);
       const pMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
       const bMat = new THREE.MeshStandardMaterial({ color: hs.color, roughness: 0.4 });
       disposables.push(pMat, bMat);
@@ -961,8 +981,8 @@ export function buildGrade1CustomWorld(
         category: 'hurdle',
         label: hs.label,
         sublabel: 'Lompat Melewati Gawang',
-        x: hs.x,
-        z: hs.z,
+        x: hx,
+        z: hz,
         radius: 1.5,
         detailText: 'Hebat! Gerak melompat melatih kekuatan otot kaki dan kelincahan gerak lokomotor!',
         mesh: hg,
@@ -970,9 +990,8 @@ export function buildGrade1CustomWorld(
       });
     });
 
-    // Raised Balance Beam (-13.0, -3.5)
-    const bx = -13.0;
-    const bz = -3.5;
+    // Raised Balance Beam
+    const [bx, bz] = mapCustomXZ(-13.0, -3.5);
     const by = getWalkableHeight(bx, bz, 1);
     const beamG = new THREE.Group();
     beamG.position.set(bx, by, bz);
@@ -1021,9 +1040,8 @@ export function buildGrade1CustomWorld(
     interactiveNodes.push(sink.node);
     circleColliders.push(sink.collider);
   } else if (subjectId === 'seni-budaya') {
-    // Galeri Lukis 3D (-17.5, -4.5) + Air Mancur Warna + Gazebo Alat Musik 8 Nada!
-    const gx = -17.5;
-    const gz = -4.5;
+    // Galeri Lukis 3D
+    const [gx, gz] = mapCustomXZ(-17.5, -4.5);
     const gallery = new THREE.Group();
     gallery.position.set(gx, getRawTerrainHeight(gx, gz, 1) - 0.08, gz);
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xfaf5ff, roughness: 0.65 });
@@ -1042,7 +1060,7 @@ export function buildGrade1CustomWorld(
 
     addEastGazebo(23.5, -7.5, 0x9333ea, 'Panggung Irama Musik', '#9333ea');
 
-    // Color Mixing Fountain (-11.0, 2.5)
+    // Color Mixing Fountain
     const fountain = makePedestalStation(
       'seni-fountain',
       'color-fountain',
@@ -1075,8 +1093,9 @@ export function buildGrade1CustomWorld(
       { id: 'easel-2', x: -19.5, z: 3.5 },
     ];
     easelCoords.forEach((ec, idx) => {
+      const [ecx, ecz] = mapCustomXZ(ec.x, ec.z);
       const eg = new THREE.Group();
-      eg.position.set(ec.x, getWalkableHeight(ec.x, ec.z, 1), ec.z);
+      eg.position.set(ecx, getWalkableHeight(ecx, ecz, 1), ecz);
       const wMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.7 });
       disposables.push(wMat);
       const stand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.1, 0.18), wMat);
@@ -1118,21 +1137,20 @@ export function buildGrade1CustomWorld(
         category: 'art-easel',
         label: 'Buka Studio Kanvas Lukis',
         sublabel: 'Gambar & Pajang Karya 3D',
-        x: ec.x,
-        z: ec.z,
+        x: ecx,
+        z: ecz,
         radius: 2.3,
         detailText: 'Membuka Studio Gambar Kanvas Negeri Kreativitas!',
         mesh: eg,
       });
-      circleColliders.push({ x: ec.x, z: ec.z, radius: 0.65 });
+      circleColliders.push({ x: ecx, z: ecz, radius: 0.65 });
     });
 
     // 8 Interactive Rainbow Xylophone Keys (playable in 3D!)
     const noteColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x06b6d4, 0x3b82f6, 0x8b5cf6, 0xec4899];
     const noteNames = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si', 'Do²'];
     noteColors.forEach((nHex, nIdx) => {
-      const nx = -14.5 + nIdx * 1.15;
-      const nz = 8.8;
+      const [nx, nz] = mapCustomXZ(-14.5 + nIdx * 1.15, 8.8);
       const ng = new THREE.Group();
       ng.position.set(nx, getWalkableHeight(nx, nz, 1), nz);
       const kGeo = new THREE.BoxGeometry(0.92, 0.24, 1.35 - nIdx * 0.05);
@@ -1158,9 +1176,7 @@ export function buildGrade1CustomWorld(
       });
     });
   } else if (subjectId === 'bahasa-inggris') {
-    // Mini English Schoolhouse (-17.0, -4.5)
-    const sx = -17.0;
-    const sz = -4.5;
+    const [sx, sz] = mapCustomXZ(-17.0, -4.5);
     const school = new THREE.Group();
     school.position.set(sx, getRawTerrainHeight(sx, sz, 1) - 0.08, sz);
     const wMat = new THREE.MeshStandardMaterial({ color: 0xeef2ff, roughness: 0.65 });
@@ -1221,9 +1237,7 @@ export function buildGrade1CustomWorld(
     });
   } else if (subjectId === 'muatan-lokal') {
     const reg = LOCAL_REGION_WORLD_META[localRegion];
-    // Regional Adat House (-17.0, -4.5)
-    const rx = -17.0;
-    const rz = -4.5;
+    const [rx, rz] = mapCustomXZ(-17.0, -4.5);
     const adat = new THREE.Group();
     adat.position.set(rx, getRawTerrainHeight(rx, rz, 1) - 0.08, rz);
     const wMat = new THREE.MeshStandardMaterial({ color: reg.wallHex, roughness: 0.72 });

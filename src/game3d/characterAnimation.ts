@@ -26,7 +26,13 @@ export type CharacterAnimState =
   | 'celebrating'
   | 'tossing-ball'
   | 'greet'
-  | 'nodding';
+  | 'nodding'
+  | 'climbing'
+  | 'sliding'
+  | 'swimming'
+  | 'riding'
+  | 'swinging'
+  | 'failing';
 
 export interface Grade1SeatSpot {
   id: string;
@@ -54,6 +60,7 @@ export interface CharacterMotionContext {
   religion?: ReligionId;
   heroScale?: number;
   phaseOffset?: number;
+  bodyPitchOffset?: number;
 }
 
 // Reusable pose target struct (zero per-frame allocations)
@@ -177,13 +184,14 @@ export function applyCharacterPose(rig: CharacterRig, ctx: CharacterMotionContex
     religion = 'islam',
     heroScale = 1,
     phaseOffset = 0,
+    bodyPitchOffset = 0,
   } = ctx;
   const t = elapsed + phaseOffset;
 
   resetPoseTargets(_pose);
 
   // Set base lower-body posture: either seated or locomotion/standing
-  if (isSeated || state === 'sitting') {
+  if (isSeated || state === 'sitting' || state === 'riding' || state === 'swinging') {
     applySeatedLegs(_pose, seatStyle, seatTopY, heroScale);
   } else if (state === 'standing-up') {
     _pose.bodyPosY = 0.04;
@@ -450,6 +458,97 @@ export function applyCharacterPose(rig: CharacterRig, ctx: CharacterMotionContex
       _pose.headRotZ = 0.06;
       break;
     }
+    case 'climbing': {
+      const climbWave = Math.sin(t * 10.5);
+      _pose.bodyRotX = 0.22;
+      _pose.bodyPosY = Math.abs(climbWave) * 0.06;
+      _pose.headRotX = -0.18;
+      _pose.lLegX = climbWave * 0.72 - 0.18;
+      _pose.rLegX = -climbWave * 0.72 - 0.18;
+      _pose.lKneeX = Math.max(0.15, -climbWave * 0.85);
+      _pose.rKneeX = Math.max(0.15, climbWave * 0.85);
+      _pose.lArmX = -1.65 - climbWave * 0.55;
+      _pose.rArmX = -1.65 + climbWave * 0.55;
+      _pose.lElbowX = -0.75;
+      _pose.rElbowX = -0.75;
+      break;
+    }
+    case 'sliding': {
+      _pose.bodyRotX = -0.24;
+      _pose.headRotX = 0.14;
+      _pose.lLegX = -1.22;
+      _pose.rLegX = -1.22;
+      _pose.lKneeX = 0.28;
+      _pose.rKneeX = 0.28;
+      _pose.lArmX = -0.45;
+      _pose.rArmX = -0.45;
+      _pose.lArmZ = 0.42 + Math.sin(t * 7.0) * 0.08;
+      _pose.rArmZ = -0.42 - Math.sin(t * 7.0) * 0.08;
+      break;
+    }
+    case 'swimming': {
+      const stroke = Math.sin(t * 7.5);
+      _pose.bodyRotX = 0.92;
+      _pose.bodyPosY = -0.22 + Math.sin(t * 4.5) * 0.04;
+      _pose.headRotX = -0.58;
+      _pose.lArmX = -1.6 + stroke * 0.95;
+      _pose.rArmX = -1.6 - stroke * 0.95;
+      _pose.lArmZ = 0.35;
+      _pose.rArmZ = -0.35;
+      _pose.lElbowX = -0.35;
+      _pose.rElbowX = -0.35;
+      _pose.lLegX = stroke * 0.45;
+      _pose.rLegX = -stroke * 0.45;
+      _pose.lKneeX = 0.35;
+      _pose.rKneeX = 0.35;
+      break;
+    }
+    case 'riding': {
+      _pose.bodyRotX = 0.04 + Math.sin(t * 3.8) * 0.03;
+      _pose.headRotY = Math.sin(t * 1.8) * 0.08;
+      _pose.lArmX = -1.18;
+      _pose.rArmX = -1.18;
+      _pose.lArmZ = 0.16;
+      _pose.rArmZ = -0.16;
+      _pose.lElbowX = -0.58;
+      _pose.rElbowX = -0.58;
+      _pose.lLegX = -1.42;
+      _pose.rLegX = -1.42;
+      _pose.lKneeX = 1.32;
+      _pose.rKneeX = 1.32;
+      break;
+    }
+    case 'swinging': {
+      _pose.bodyRotX = 0.05;
+      _pose.headRotX = -0.06;
+      _pose.lArmX = -1.32;
+      _pose.rArmX = -1.32;
+      _pose.lArmZ = 0.28;
+      _pose.rArmZ = -0.28;
+      _pose.lElbowX = -0.62;
+      _pose.rElbowX = -0.62;
+      _pose.lLegX = -1.42;
+      _pose.rLegX = -1.42;
+      _pose.lKneeX = 1.15 + Math.sin(t * 2.1) * 0.22;
+      _pose.rKneeX = 1.15 + Math.sin(t * 2.1) * 0.22;
+      break;
+    }
+    case 'failing': {
+      const shake = Math.sin(t * 14.0);
+      _pose.bodyRotX = 0.18;
+      _pose.bodyPosY = -0.04;
+      _pose.headRotX = 0.22;
+      _pose.headRotY = shake * 0.22;
+      _pose.lArmX = -0.95;
+      _pose.rArmX = -0.95;
+      _pose.lArmZ = 0.38;
+      _pose.rArmZ = -0.38;
+      _pose.lElbowX = -1.15;
+      _pose.rElbowX = -1.15;
+      _pose.lKneeX = 0.22;
+      _pose.rKneeX = 0.22;
+      break;
+    }
   }
 
   // Carrying basket/item adjusts arms smoothly when not doing a specialized two-hand override
@@ -478,6 +577,17 @@ export function applyCharacterPose(rig: CharacterRig, ctx: CharacterMotionContex
   }
   if (rig.heldWateringCan) {
     rig.heldWateringCan.visible = state === 'watering';
+  }
+  if (rig.heldBasket) {
+    rig.heldBasket.visible =
+      carryingBasket &&
+      state !== 'praying' &&
+      state !== 'reading' &&
+      state !== 'writing';
+  }
+
+  if (bodyPitchOffset !== 0) {
+    _pose.bodyRotX += bodyPitchOffset;
   }
 
   // Smooth exponential damping across all joints

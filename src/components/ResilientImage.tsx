@@ -19,7 +19,7 @@ export const ResilientImage: React.FC<ResilientImageProps> = ({
   if (hasError) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-emerald-50 via-sky-50 to-amber-50 text-slate-500 p-4 ${className}`}
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-sky-100 via-sky-50 to-amber-50 text-blue-950/70 p-4 ${className}`}
         role="img"
         aria-label={alt}
       >

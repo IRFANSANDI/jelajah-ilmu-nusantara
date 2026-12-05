@@ -19,10 +19,16 @@ import {
 
 export type Grade1InteriorId =
   | 'rumah-ceria'
+  | 'pondok-kebun'
   | 'sekolah-nusantara'
   | 'perpustakaan-ceria'
   | 'masjid-cahaya'
   | 'gereja-damai'
+  | 'pura-agung'
+  | 'vihara-teratai'
+  | 'klenteng-harmoni'
+  | 'pos-hutan'
+  | 'balai-pantai'
   | 'pasar-sahabat'
   | 'kerajaan-ilmu'
   | 'laboratorium-ilmuwan';
@@ -45,6 +51,7 @@ export interface Grade1InteriorNpcEntry {
   patrolWaypoints?: Grade1NpcPatrolPoint[];
   patrolIdx?: number;
   patrolHoldTimer?: number;
+  circleCollider?: CircleCollider;
 }
 
 export interface Grade1InteriorRuntime {
@@ -254,6 +261,12 @@ function addInteriorNpc(
   rig.root.position.set(def.x, 0, def.z);
   rig.root.rotation.y = def.facingY;
   root.add(rig.root);
+  const npcCollider: CircleCollider | undefined = !extra?.isSeated
+    ? { x: def.x, z: def.z, radius: 0.52 }
+    : undefined;
+  if (npcCollider) {
+    circleColliders.push(npcCollider);
+  }
   npcEntries.push({
     def,
     rig,
@@ -264,17 +277,16 @@ function addInteriorNpc(
     patrolWaypoints: extra?.patrolWaypoints,
     patrolIdx: 0,
     patrolHoldTimer: 2.2,
+    circleCollider: npcCollider,
   });
-  if (!extra?.isSeated) {
-    circleColliders.push({ x: def.x, z: def.z, radius: 0.52 });
-  }
 }
 
 export function buildGrade1InteriorRoom(
   id: Grade1InteriorId,
   religion: ReligionId,
   savedArtworks: Array<{ id: string; title: string; dataUrl: string }>,
-  maxAniso = 4
+  maxAniso = 4,
+  grade: 1 | 2 | 3 | 4 | 5 | 6 = 1
 ): Grade1InteriorRuntime {
   const root = new THREE.Group();
   const disposables: Array<{ dispose: () => void }> = [];
@@ -295,11 +307,24 @@ export function buildGrade1InteriorRoom(
   let accentHex = '#0284C7';
 
   if (id === 'rumah-ceria') {
-    title = 'Rumah Ceria';
-    subtitle = 'Ruang Tamu Hangat & Meja Belajar';
+    title = grade === 2 ? 'Rumah Warga No. 15' : 'Rumah Ceria';
+    subtitle = grade === 2 ? 'Ruang Keluarga, Belajar & Posisi Benda (In/On/Under)' : 'Ruang Tamu Hangat & Meja Belajar';
     accentHex = '#EA580C';
     createRoomShell(root, roomW, roomD, wallH, 0xfef3c7, 0xfffbeb, 0xea580c, disposables);
-    makeWallBanner(root, 'RUMAH CERIA', 'Keluarga Harmonis & Belajar Huruf', '#ea580c', 0, 3.25, -roomD / 2 + 0.24, 0, 4.6, 1.15, maxAniso, disposables);
+    makeWallBanner(
+      root,
+      grade === 2 ? 'RUMAH NO. 15 · DESA CERIA' : 'RUMAH CERIA',
+      grade === 2 ? 'Living Room · Study Desk · S-P-O-K' : 'Keluarga Harmonis & Belajar Huruf',
+      '#ea580c',
+      0,
+      3.25,
+      -roomD / 2 + 0.24,
+      0,
+      4.6,
+      1.15,
+      maxAniso,
+      disposables
+    );
     makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Desa Ceria', '#059669', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
 
     // Colorful living rug
@@ -412,6 +437,13 @@ export function buildGrade1InteriorRoom(
     );
     studyChair.position.set(4.4, 0.24, 1.95);
     root.add(studyChair);
+    boxColliders.push({
+      minX: 4.4 - 0.38,
+      maxX: 4.4 + 0.38,
+      minZ: 1.95 - 0.34,
+      maxZ: 1.95 + 0.34,
+      seatId: 'seat-rumah-belajar',
+    });
 
     seats.push(
       {
@@ -464,63 +496,289 @@ export function buildGrade1InteriorRoom(
       { animMode: 'talking' }
     );
   } else if (id === 'sekolah-nusantara') {
-    title = 'Sekolah Nusantara';
-    subtitle = 'Ruang Kelas Interaktif Kelas 1';
+    const schoolMeta: Record<
+      1 | 2 | 3 | 4 | 5 | 6,
+      { title: string; subtitle: string; bannerSub: string; teacher: string; role: string; greeting: string; exitLabel: string }
+    > = {
+      1: {
+        title: 'Sekolah Nusantara',
+        subtitle: 'Ruang Kelas Interaktif Kelas 1',
+        bannerSub: 'Papan Tulis · Berhitung · 5 Sila',
+        teacher: 'Ibu Dewi',
+        role: 'Wali Kelas 1 Nusantara',
+        greeting: 'Selamat pagi murid Kelas 1! Duduklah di bangku kelas atau pelajari Papan Kalimat & Meja Berhitung!',
+        exitLabel: 'Kembali ke Kota Sekolah',
+      },
+      2: {
+        title: 'Sekolah Desa Ceria',
+        subtitle: 'Ruang Kelas 2 · S-P-O-K & Berhitung',
+        bannerSub: 'Kalimat S-P-O-K · Bilangan 100 · Pancasila',
+        teacher: 'Ibu Sariani',
+        role: 'Wali Kelas 2 Desa Ceria',
+        greeting: 'Selamat datang di Kelas 2! Mari berlatih kalimat S-P-O-K, perkalian awal, dan sikap rukun.',
+        exitLabel: 'Kembali ke Desa Ceria',
+      },
+      3: {
+        title: 'Sekolah Rimba Zamrud',
+        subtitle: 'Ruang Kelas 3 · Ekosistem & Pecahan',
+        bannerSub: 'Ide Pokok · Perkalian & Pecahan · Ekosistem',
+        teacher: 'Pak Hendra',
+        role: 'Wali Kelas 3 Penjelajah',
+        greeting: 'Salam Penjelajah Kelas 3! Hari ini kita mengulas ide pokok paragraf, pecahan sederhana, dan rantai ekosistem.',
+        exitLabel: 'Kembali ke Hutan Misteri',
+      },
+      4: {
+        title: 'Akademi Pulau Ekspedisi',
+        subtitle: 'Ruang Kelas 4 · Sudut, FPB & Gaya',
+        bannerSub: 'FPB & KPK · Pengukuran Sudut · Energi & Gaya',
+        teacher: 'Ibu Ratna',
+        role: 'Wali Kelas 4 Navigator',
+        greeting: 'Selamat belajar di Kelas 4! Gunakan papan tulis untuk latihan FPB-KPK, sudut bangun datar, dan gaya.',
+        exitLabel: 'Kembali ke Pulau Teka-Teki',
+      },
+      5: {
+        title: 'Ruang Kelas Riset & Inovasi',
+        subtitle: 'Ruang Kelas 5 · Desimal, Skala & Sains',
+        bannerSub: 'Skala & Volume · Organ Manusia · Tata Surya Awal',
+        teacher: 'Pak Arifin',
+        role: 'Wali Kelas 5 Ilmuwan',
+        greeting: 'Halo Ilmuwan Muda Kelas 5! Mari uji perhitungan volume kubus, peta skala, dan cara kerja organ tubuh.',
+        exitLabel: 'Kembali ke Kampus Riset',
+      },
+      6: {
+        title: 'Akademi Kerajaan Penjaga Ilmu',
+        subtitle: 'Ruang Kelas 6 · Lingkaran, Rasio & ASEAN',
+        bannerSub: 'Lingkaran πr² · Debat Fakta-Opini · Tata Surya & ASEAN',
+        teacher: 'Prof. Lestari',
+        role: 'Guru Besar Kelas 6',
+        greeting: 'Selamat datang calon Lulusan Terbaik Kelas 6! Asah argumentasi, hitung rasio-lingkaran, dan siapkan ujian akhir.',
+        exitLabel: 'Kembali ke Kerajaan Ilmu',
+      },
+    };
+    const sm = schoolMeta[grade];
+    title = sm.title;
+    subtitle = sm.subtitle;
     accentHex = '#0284C7';
     createRoomShell(root, roomW, roomD, wallH, 0xe2e8f0, 0xf8fafc, 0x0284c7, disposables);
-    makeWallBanner(root, 'RUANG KELAS 1 SD', 'Papan Tulis · Berhitung · 5 Sila', '#0284c7', 0, 3.35, -roomD / 2 + 0.24, 0, 5.2, 1.35, maxAniso, disposables);
-    makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Kota Sekolah', '#059669', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
+    makeWallBanner(
+      root,
+      `RUANG KELAS ${grade} SD`,
+      sm.bannerSub,
+      '#0284c7',
+      0,
+      3.35,
+      -roomD / 2 + 0.24,
+      0,
+      5.2,
+      1.35,
+      maxAniso,
+      disposables
+    );
+    makeWallBanner(
+      root,
+      'PINTU KELUAR [E]',
+      sm.exitLabel,
+      '#059669',
+      0,
+      3.15,
+      roomD / 2 - 0.24,
+      Math.PI,
+      2.7,
+      0.85,
+      maxAniso,
+      disposables
+    );
 
-    // Chalkboard on back wall (-3.2, -3.2)
+    // Chalkboard on back wall
     const boardGroup = new THREE.Group();
-    boardGroup.position.set(0, 0, -4.6);
+    boardGroup.position.set(0, 0, -4.85);
+    const boardFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(5.65, 2.28, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 })
+    );
+    boardFrame.position.y = 1.9;
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(5.4, 2.1, 0.18),
+      new THREE.BoxGeometry(5.35, 2.02, 0.18),
       new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.8 })
     );
-    board.position.y = 1.85;
+    board.position.y = 1.9;
     const boardOrb = makeInteriorStationOrb(0x38bdf8, disposables);
-    boardOrb.position.set(0, 3.2, 0.4);
-    boardGroup.add(board, boardOrb);
+    boardOrb.position.set(0, 3.25, 0.35);
+    boardGroup.add(boardFrame, board, boardOrb);
     root.add(boardGroup);
-    boxColliders.push({ minX: -2.8, maxX: 2.8, minZ: -5.2, maxZ: -4.1 });
+    boxColliders.push({ minX: -2.9, maxX: 2.9, minZ: -5.3, maxZ: -4.4 });
 
     stations.push({
       id: 'int-sekolah-kalimat',
       category: 'reading-spot',
-      label: 'Papan Tulis Kata & Kalimat',
-      sublabel: 'Susun Suku Kata & Kalimat Baku',
+      label: grade === 1 ? 'Papan Tulis · Mulai Pelajaran Kelas 1' : `Papan Tulis Kelas ${grade}`,
+      sublabel: sm.bannerSub,
       x: 0,
-      z: -3.6,
+      z: -3.9,
       radius: 2.6,
-      detailText: 'Latihan menyusun kalimat pendek di papan tulis kelas!',
+      detailText: `Buka pelajaran interaktif Kelas ${grade} di papan tulis!`,
       mesh: boardGroup,
       statusMesh: boardOrb,
     });
 
-    // 4 Student Desks + Interactive Chairs (player can sit on front-right & back-left; classmates sit on the other 2!)
-    const deskPositions: Array<[number, number]> = [
-      [-3.4, -1.2],
-      [3.4, -1.2],
-      [-3.4, 1.4],
-      [3.4, 1.4],
-    ];
     const deskMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 });
     const chairMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.65 });
+    const shelfWoodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
+    const teacherChairMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.6 });
+    disposables.push(deskMat, chairMat, shelfWoodMat, teacherChairMat);
+
+    // Teacher Desk & Chair at front-right facing students (+Z), leaving open aisle to chalkboard & Ibu Dewi
+    const tDesk = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.76, 0.96), shelfWoodMat);
+    tDesk.position.set(2.45, 0.38, -3.15);
+    const tChair = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.5, 0.62), teacherChairMat);
+    tChair.position.set(2.45, 0.25, -3.82);
+    const tBook = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.06, 0.32),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 })
+    );
+    tBook.position.set(2.2, 0.79, -3.1);
+    const tPencilCup = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.07, 0.18, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+    );
+    tPencilCup.position.set(2.85, 0.85, -3.22);
+    root.add(tDesk, tChair, tBook, tPencilCup);
+    boxColliders.push({ minX: 1.42, maxX: 3.48, minZ: -4.18, maxZ: -2.6 });
+
+    // Bookshelf (Lemari Buku) flush along left wall (-7.25, 0.35)
+    const shelfGroup = new THREE.Group();
+    shelfGroup.position.set(-7.25, 0, 0.35);
+    const shelfBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 2.25, 2.3), shelfWoodMat);
+    shelfBody.position.y = 1.125;
+    shelfGroup.add(shelfBody);
+    const bookColors = [0xef4444, 0x0284c7, 0x22c55e, 0xfacc15, 0x9333ea, 0xf97316];
+    for (let row = 0; row < 3; row++) {
+      for (let bi = 0; bi < 6; bi++) {
+        const bk = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.34, 0.26),
+          new THREE.MeshStandardMaterial({ color: bookColors[(row + bi) % bookColors.length], roughness: 0.5 })
+        );
+        bk.position.set(0.26, 0.52 + row * 0.62, -0.78 + bi * 0.31);
+        shelfGroup.add(bk);
+      }
+    }
+    const shelfOrb = makeInteriorStationOrb(0x38bdf8, disposables);
+    shelfOrb.position.set(0.45, 2.55, 0);
+    shelfGroup.add(shelfOrb);
+    root.add(shelfGroup);
+    boxColliders.push({ minX: -7.75, maxX: -6.82, minZ: -0.9, maxZ: 1.6 });
+    stations.push({
+      id: 'int-sekolah-rak-buku',
+      category: 'reading-spot',
+      label: 'Lemari Buku · Baca Buku Cerita',
+      sublabel: 'Ambil & Buka Halaman Buku',
+      x: -6.35,
+      z: 0.35,
+      radius: 2.3,
+      detailText: 'Pilih buku dari lemari untuk dibaca halaman demi halaman!',
+      mesh: shelfGroup,
+      statusMesh: shelfOrb,
+      classroomTool: 'book',
+    });
+
+    // Learning Tools Rack (Rak Alat Belajar) flush along right wall (7.25, 0.35)
+    const rackGroup = new THREE.Group();
+    rackGroup.position.set(7.25, 0, 0.35);
+    const rackBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.85, 2.2), shelfWoodMat);
+    rackBody.position.y = 0.925;
+    const globeStand = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.22, 10), deskMat);
+    globeStand.position.set(0, 1.96, -0.55);
+    const globeBall = new THREE.Mesh(
+      new THREE.SphereGeometry(0.26, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.38 })
+    );
+    globeBall.position.set(0, 2.24, -0.55);
+    const boxToolA = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.36, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 })
+    );
+    boxToolA.position.set(0, 2.04, 0.15);
+    const boxToolB = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.32, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.5 })
+    );
+    boxToolB.position.set(0, 2.02, 0.72);
+    rackGroup.add(rackBody, globeStand, globeBall, boxToolA, boxToolB);
+    root.add(rackGroup);
+    boxColliders.push({ minX: 6.82, maxX: 7.75, minZ: -0.85, maxZ: 1.55 });
+
+    // Educational Wall Posters on left & right walls
+    makeWallBanner(
+      root,
+      'ABJAD A-Z & SUKU KATA',
+      'Vokal: a i u e o · ba bi bu be bo',
+      '#0284c7',
+      -roomW / 2 + 0.22,
+      2.35,
+      -2.2,
+      Math.PI / 2,
+      2.2,
+      1.25,
+      maxAniso,
+      disposables
+    );
+    makeWallBanner(
+      root,
+      'ANGKA 1-20 & HITUNG',
+      '2 Apel + 1 Apel = 3 Apel',
+      '#059669',
+      roomW / 2 - 0.22,
+      2.35,
+      -2.2,
+      -Math.PI / 2,
+      2.2,
+      1.25,
+      maxAniso,
+      disposables
+    );
+    makeWallBanner(
+      root,
+      'PANCASILA & TATA TERTIB',
+      'Berdoa · Sopan · Rukun di Kelas',
+      '#d97706',
+      -roomW / 2 + 0.22,
+      2.35,
+      2.8,
+      Math.PI / 2,
+      2.2,
+      1.2,
+      maxAniso,
+      disposables
+    );
+
+    // 4 Student Desks + Interactive Chairs with clean center aisle & spacious spacing
+    const deskPositions: Array<[number, number]> = [
+      [-3.35, -0.75],
+      [3.35, -0.75],
+      [-3.35, 1.75],
+      [3.35, 1.75],
+    ];
     deskPositions.forEach(([dx, dz], idx) => {
-      const d = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.72, 0.95), deskMat);
+      const d = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.72, 0.92), deskMat);
       d.position.set(dx, 0.36, dz);
-      const c = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 0.65), chairMat);
-      c.position.set(dx, 0.24, dz + 0.85);
-      // Small notebook prop on every student desk
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 0.62), chairMat);
+      c.position.set(dx, 0.24, dz + 0.84);
+      const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.44, 0.08), chairMat);
+      chairBack.position.set(dx, 0.68, dz + 1.12);
       const nb = new THREE.Mesh(
         new THREE.BoxGeometry(0.42, 0.04, 0.3),
         new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
       );
       nb.position.set(dx - 0.2, 0.74, dz + 0.1);
-      root.add(d, c, nb);
-      // Collider covers ONLY the desk so player can walk to the chair behind it and sit!
-      boxColliders.push({ minX: dx - 0.92, maxX: dx + 0.92, minZ: dz - 0.52, maxZ: dz + 0.48 });
+      root.add(d, c, chairBack, nb);
+      boxColliders.push({ minX: dx - 0.9, maxX: dx + 0.9, minZ: dz - 0.5, maxZ: dz + 0.46 });
+      boxColliders.push({
+        minX: dx - 0.38,
+        maxX: dx + 0.38,
+        minZ: dz + 0.52,
+        maxZ: dz + 1.2,
+        seatId: idx === 1 || idx === 2 ? `seat-kelas-${idx + 1}` : undefined,
+      });
 
       if (idx === 1 || idx === 2) {
         seats.push({
@@ -528,64 +786,85 @@ export function buildGrade1InteriorRoom(
           label: idx === 1 ? 'Bangku Depan Kelas' : 'Bangku Baris Dua',
           x: dx,
           seatTopY: 0.48,
-          z: dz + 0.85,
+          z: dz + 0.84,
           facingYaw: Math.PI,
           style: 'chair',
           hasDesk: true,
           locationContext: 'classroom',
         });
       }
+      if (idx === 1) {
+        const nbGroup = new THREE.Group();
+        nbGroup.position.set(dx - 0.2, 0, dz + 0.1);
+        const nbOrb = makeInteriorStationOrb(0xf59e0b, disposables);
+        nbOrb.position.set(0, 1.35, 0);
+        nbGroup.add(nbOrb);
+        root.add(nbGroup);
+        stations.push({
+          id: 'int-sekolah-buku-catatan',
+          category: 'learn-spot',
+          label: 'Buku Catatan di Meja Siswa',
+          sublabel: 'Tulis & Simpan Catatan Belajar',
+          x: dx,
+          z: dz - 0.65,
+          radius: 1.85,
+          detailText: 'Tulis catatan materi hari ini agar tidak lupa!',
+          mesh: nbGroup,
+          statusMesh: nbOrb,
+          classroomTool: 'note',
+        });
+      }
     });
 
-    // Math Cube & English Corner (right wall x=5.6, z=-3.2)
+    // Math Cube & English Corner (front-right & front-left corners with clear aisles)
     const mathCorner = new THREE.Group();
-    mathCorner.position.set(5.4, 0, -3.2);
-    const tableM = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 1.2), deskMat);
-    tableM.position.y = 0.4;
+    mathCorner.position.set(5.25, 0, -3.55);
+    const tableM = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.78, 1.1), deskMat);
+    tableM.position.y = 0.39;
     const cubeM = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.55, 0.55),
+      new THREE.BoxGeometry(0.52, 0.52, 0.52),
       new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35 })
     );
-    cubeM.position.y = 1.12;
+    cubeM.position.y = 1.08;
     const mathOrb = makeInteriorStationOrb(0x10b981, disposables);
     mathCorner.add(tableM, cubeM, mathOrb);
     root.add(mathCorner);
-    boxColliders.push({ minX: 4.4, maxX: 6.4, minZ: -3.9, maxZ: -2.5 });
+    boxColliders.push({ minX: 4.4, maxX: 6.1, minZ: -4.18, maxZ: -2.92 });
     stations.push({
       id: 'int-sekolah-math',
       category: 'cube-shrine',
       label: 'Meja Berhitung & Kubus 3D',
       sublabel: 'Hitung Benda & Bangun Ruang',
-      x: 5.4,
-      z: -3.2,
-      radius: 2.3,
+      x: 5.25,
+      z: -3.55,
+      radius: 2.25,
       detailText: 'Belajar penjumlahan, pengurangan, dan kubus di meja kelas!',
       mesh: mathCorner,
       statusMesh: mathOrb,
     });
 
-    // English Speaking Desk (left corner x=-5.4, z=-3.2)
+    // English Speaking Desk (front-left corner x=-5.25, z=-3.55)
     const engCorner = new THREE.Group();
-    engCorner.position.set(-5.4, 0, -3.2);
-    const tableE = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 1.2), deskMat);
-    tableE.position.y = 0.4;
+    engCorner.position.set(-5.25, 0, -3.55);
+    const tableE = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.78, 1.1), deskMat);
+    tableE.position.y = 0.39;
     const bookE = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.16, 0.48),
+      new THREE.BoxGeometry(0.62, 0.16, 0.46),
       new THREE.MeshStandardMaterial({ color: 0x4f46e5, roughness: 0.4 })
     );
-    bookE.position.y = 0.9;
+    bookE.position.y = 0.88;
     const engOrb = makeInteriorStationOrb(0x4f46e5, disposables);
     engCorner.add(tableE, bookE, engOrb);
     root.add(engCorner);
-    boxColliders.push({ minX: -6.4, maxX: -4.4, minZ: -3.9, maxZ: -2.5 });
+    boxColliders.push({ minX: -6.1, maxX: -4.4, minZ: -4.18, maxZ: -2.92 });
     stations.push({
       id: 'int-sekolah-english',
       category: 'english-object',
       label: 'English Desk: Book & Apple',
       sublabel: 'Dengar Suara Bahasa Inggris',
-      x: -5.4,
-      z: -3.2,
-      radius: 2.3,
+      x: -5.25,
+      z: -3.55,
+      radius: 2.25,
       englishWord: 'Classroom Book',
       englishTranslation: 'Buku Pelajaran di Kelas',
       detailText: 'Sentuh meja untuk mendengarkan pengucapan kosakata kelas!',
@@ -593,38 +872,39 @@ export function buildGrade1InteriorRoom(
       statusMesh: engOrb,
     });
 
-    // Teacher Bu Dewi with live classroom patrol between chalkboard & desks
+    // Teacher positioned cleanly at the front of the class facing students (+Z)
     addInteriorNpc(
       root,
       {
         id: 'int-npc-guru',
-        name: 'Ibu Dewi',
-        role: 'Wali Kelas 1 Nusantara',
+        name: grade === 1 ? 'Ibu Dewi' : grade === 2 ? 'Ibu Sariani' : grade === 3 ? 'Pak Hendra' : grade === 4 ? 'Ibu Ratna' : grade === 5 ? 'Pak Arifin' : 'Prof. Lestari',
+        role: `Wali Kelas ${grade} Nusantara`,
         roleStyle: 'teacher',
-        x: 1.6,
-        z: -3.4,
-        facingY: -0.2,
-        greeting: 'Selamat pagi murid-murid! Duduklah di bangku kelas, angkat tangan, atau pelajari Papan Kalimat & Meja Berhitung!',
-        story: 'Rajin membaca, menulis rapi di meja, dan bertanya di sekolah membuatmu cepat menguasai pelajaran Kelas 1.',
+        x: 0.15,
+        z: -3.2,
+        facingY: 0,
+        greeting:
+          grade === 1
+            ? 'Selamat pagi anak hebat! Ayo mulai pelajaran bersama Ibu Dewi, atau duduk manis di bangku kelasmu dulu!'
+            : `Selamat belajar di Kelas ${grade}! Duduklah di bangku kelas atau pelajari materi di papan tulis!`,
+        story: `Rajin membaca, menyimak penjelasan di kelas, dan berlatih soal akan membantumu siap menghadapi petualangan di luar kelas!`,
         trivia: {
           question: 'Sebelum pelajaran dimulai di kelas, sikap tertib siswa adalah...',
           options: ['Berdoa & duduk rapi mendengarkan guru', 'Berlari keliling kelas', 'Berbicara keras saat guru menjelaskan'],
           correctIndex: 0,
           rewardCoins: 20,
           rewardScore: 100,
-          explanation: 'Duduk rapi dan berdoa bersama menunjukkan sikap disiplin anak Kelas 1.',
+          explanation: 'Duduk rapi dan berdoa bersama menunjukkan sikap disiplin siswa SD.',
         },
         colors: { skin: 0xf1c29b, hair: 0x1e1b4b, shirt: 0xffffff, vest: 0x0284c7, pants: 0x1e293b, scarf: 0xf59e0b },
       },
       npcEntries,
       circleColliders,
       {
-        animMode: 'pointing',
+        animMode: 'greet',
         patrolWaypoints: [
-          { x: -1.4, z: -3.6, anim: 'pointing', facingY: Math.PI, holdSec: 3.2 },
-          { x: 0.4, z: -2.4, anim: 'talking', facingY: 0, holdSec: 3.4 },
-          { x: 2.0, z: -3.6, anim: 'writing', facingY: Math.PI, holdSec: 2.8 },
-          { x: 0.0, z: -2.2, anim: 'reading', facingY: 0, holdSec: 3.0 },
+          { x: -0.35, z: -3.2, anim: 'talking', facingY: 0, holdSec: 4.5 },
+          { x: 0.45, z: -3.2, anim: 'greet', facingY: 0, holdSec: 4.5 },
         ],
       }
     );
@@ -636,8 +916,8 @@ export function buildGrade1InteriorRoom(
         id: 'int-npc-teman-rani',
         name: 'Rani',
         role: 'Teman Sekelas',
-        x: -3.4,
-        z: -1.2 + 0.85,
+        x: -3.35,
+        z: -0.75 + 0.84,
         facingY: Math.PI,
         greeting: 'Hai! Aku sedang membaca buku cerita bergambar. Yuk duduk di bangku sebelahku dan belajar bersama!',
         story: 'Kalau Ibu Dewi bertanya di papan tulis, kita bisa mengangkat tangan dengan sopan!',
@@ -662,8 +942,8 @@ export function buildGrade1InteriorRoom(
         id: 'int-npc-teman-dimas',
         name: 'Dimas',
         role: 'Teman Sekelas',
-        x: 3.4,
-        z: 1.4 + 0.85,
+        x: 3.35,
+        z: 1.75 + 0.84,
         facingY: Math.PI,
         greeting: 'Aku lagi berlatih menulis suku kata di buku tulis! Duduklah di kursi depan supaya jelas melihat papan tulis!',
         story: 'Setelah selesai menulis, kita bisa bertepuk tangan bersama saat teman menjawab dengan benar!',
@@ -682,12 +962,77 @@ export function buildGrade1InteriorRoom(
       { isSeated: true, seatStyle: 'chair', seatTopY: 0.48, animMode: 'writing', heroStyle: 'bima' }
     );
   } else if (id === 'perpustakaan-ceria') {
-    title = 'Perpustakaan Ceria';
-    subtitle = 'Rak Dongeng, Huruf & Pengetahuan';
+    const libMeta: Record<1 | 2 | 3 | 4 | 5 | 6, { title: string; subtitle: string; bannerSub: string; exitLabel: string }> = {
+      1: {
+        title: 'Perpustakaan Ceria',
+        subtitle: 'Rak Dongeng, Huruf & Pengetahuan',
+        bannerSub: 'Membaca Buku Membuka Jendela Dunia',
+        exitLabel: 'Kembali ke Kota Sekolah',
+      },
+      2: {
+        title: 'Balai Musyawarah & Perpustakaan',
+        subtitle: 'Rak Cerita, Fakta-Opini & Musyawarah Desa',
+        bannerSub: 'ADIKSIMBA · Fakta & Opini · Mufakat',
+        exitLabel: 'Kembali ke Desa Ceria',
+      },
+      3: {
+        title: 'Perpustakaan Rimba Penjelajah',
+        subtitle: 'Ensiklopedia Alam, Satwa & Cerita Nusantara',
+        bannerSub: 'Ekosistem Hutan · Paragraf · Budaya',
+        exitLabel: 'Kembali ke Hutan Misteri',
+      },
+      4: {
+        title: 'Perpustakaan Arsip Ekspedisi',
+        subtitle: 'Atlas Kepulauan, Sejarah & Teks Eksposisi',
+        bannerSub: 'Sejarah Kerajaan · Gagasan Pokok · Energi',
+        exitLabel: 'Kembali ke Pulau Teka-Teki',
+      },
+      5: {
+        title: 'Perpustakaan Riset & Sains',
+        subtitle: 'Jurnal Ilmiah Muda, Antariksa & Ekologi',
+        bannerSub: 'Riset Ilmiah · Peta Skala · Tata Surya',
+        exitLabel: 'Kembali ke Kampus Riset',
+      },
+      6: {
+        title: 'Perpustakaan Agung Kerajaan',
+        subtitle: 'Arsip Proklamasi, ASEAN & Riset Terpadu',
+        bannerSub: 'Debat Kritis · Sejarah Kemerdekaan · Global',
+        exitLabel: 'Kembali ke Kerajaan Ilmu',
+      },
+    };
+    const lm = libMeta[grade];
+    title = lm.title;
+    subtitle = lm.subtitle;
     accentHex = '#0891B2';
     createRoomShell(root, roomW, roomD, wallH, 0xdbeafe, 0xf0f9ff, 0x0891b2, disposables);
-    makeWallBanner(root, 'PERPUSTAKAAN CERIA', 'Membaca Buku Membuka Jendela Dunia', '#0891b2', 0, 3.3, -roomD / 2 + 0.24, 0, 5.2, 1.25, maxAniso, disposables);
-    makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Kota Sekolah', '#059669', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
+    makeWallBanner(
+      root,
+      `${lm.title.toUpperCase()} · KELAS ${grade}`,
+      lm.bannerSub,
+      '#0891b2',
+      0,
+      3.3,
+      -roomD / 2 + 0.24,
+      0,
+      5.4,
+      1.25,
+      maxAniso,
+      disposables
+    );
+    makeWallBanner(
+      root,
+      'PINTU KELUAR [E]',
+      lm.exitLabel,
+      '#059669',
+      0,
+      3.15,
+      roomD / 2 - 0.24,
+      Math.PI,
+      2.7,
+      0.85,
+      maxAniso,
+      disposables
+    );
 
     const shelfMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 });
     const bookColors = [0xef4444, 0x0284c7, 0x10b981, 0xf59e0b, 0x8b5cf6];
@@ -764,6 +1109,10 @@ export function buildGrade1InteriorRoom(
     const libChairB = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.46, 0.62), libChairMat);
     libChairB.position.set(3.6, 0.23, 2.3);
     root.add(libChairA, libChairB);
+    boxColliders.push(
+      { minX: -3.2 - 0.36, maxX: -3.2 + 0.36, minZ: 2.35 - 0.34, maxZ: 2.35 + 0.34, seatId: 'seat-perpus-baca' },
+      { minX: 3.6 - 0.36, maxX: 3.6 + 0.36, minZ: 2.3 - 0.34, maxZ: 2.3 + 0.34, seatId: 'seat-perpus-kartu' }
+    );
 
     seats.push(
       {
@@ -985,8 +1334,10 @@ export function buildGrade1InteriorRoom(
         if (rIdx === 1) {
           boxColliders.push({ minX: px - 1.65, maxX: px + 1.65, minZ: pz - 0.42, maxZ: pz + 0.42 });
         } else {
+          const seatId = `seat-gereja-bangku-${pIdx + 1}`;
+          boxColliders.push({ minX: px - 1.65, maxX: px + 1.65, minZ: pz - 0.42, maxZ: pz + 0.42, seatId });
           seats.push({
-            id: `seat-gereja-bangku-${pIdx + 1}`,
+            id: seatId,
             label: 'Bangku Doa Gereja',
             x: px,
             seatTopY: 0.52,
@@ -1124,6 +1475,7 @@ export function buildGrade1InteriorRoom(
     );
     pasarBench.position.set(4.0, 0.24, 2.2);
     root.add(pasarBench);
+    boxColliders.push({ minX: 4.0 - 1.15, maxX: 4.0 + 1.15, minZ: 2.2 - 0.38, maxZ: 2.2 + 0.38, seatId: 'seat-pasar-bangku' });
     seats.push({
       id: 'seat-pasar-bangku',
       label: 'Bangku Istirahat Pasar',
@@ -1244,6 +1596,7 @@ export function buildGrade1InteriorRoom(
       const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.48, 14), stoolMat);
       stool.position.set(st.x, 0.24, st.z);
       root.add(stool);
+      circleColliders.push({ x: st.x, z: st.z, radius: 0.38, seatId: st.id });
       seats.push({
         id: st.id,
         label: st.label,
@@ -1283,13 +1636,25 @@ export function buildGrade1InteriorRoom(
       circleColliders,
       { animMode: 'observing' }
     );
-  } else {
-    // kerajaan-ilmu
-    title = 'Istana Kerajaan Ilmu';
-    subtitle = 'Galeri Karya & Ujian Akhir Kelas 1';
+  } else if (id === 'kerajaan-ilmu') {
+    title = grade === 2 ? 'Sanggar Karya & Aula Ujian Kelas 2' : 'Istana Kerajaan Ilmu';
+    subtitle = grade === 2 ? 'Galeri Lukisan & Ujian Akhir Gabungan Kelas 2' : 'Galeri Karya & Ujian Akhir Kelas 1';
     accentHex = '#7C3AED';
     createRoomShell(root, roomW, roomD, wallH, 0xede9fe, 0xfaf5ff, 0x7c3aed, disposables);
-    makeWallBanner(root, 'ISTANA KERAJAAN ILMU', 'Galeri Karya Siswa & Ujian Akhir Kelas 1', '#7c3aed', 0, 3.35, -roomD / 2 + 0.24, 0, 5.6, 1.3, maxAniso, disposables);
+    makeWallBanner(
+      root,
+      grade === 2 ? 'SANGGAR KARYA & UJIAN KELAS 2' : 'ISTANA KERAJAAN ILMU',
+      grade === 2 ? 'Galeri Pameran Karya & Ujian Akhir Kelas 2' : 'Galeri Karya Siswa & Ujian Akhir Kelas 1',
+      '#7c3aed',
+      0,
+      3.35,
+      -roomD / 2 + 0.24,
+      0,
+      5.6,
+      1.3,
+      maxAniso,
+      disposables
+    );
     makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Halaman Istana', '#059669', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
 
     // Royal Red Carpet
@@ -1406,8 +1771,10 @@ export function buildGrade1InteriorRoom(
       );
       bench.position.set(bx, 0.25, 2.4);
       root.add(bench);
+      const seatId = `seat-kerajaan-${idx + 1}`;
+      boxColliders.push({ minX: bx - 0.98, maxX: bx + 0.98, minZ: 2.4 - 0.38, maxZ: 2.4 + 0.38, seatId });
       seats.push({
-        id: `seat-kerajaan-${idx + 1}`,
+        id: seatId,
         label: 'Kursi Aula Kerajaan',
         x: bx,
         seatTopY: 0.5,
@@ -1443,6 +1810,342 @@ export function buildGrade1InteriorRoom(
       npcEntries,
       circleColliders,
       { animMode: 'celebrating' }
+    );
+  } else if (id === 'pondok-kebun') {
+    title = 'Pondok Kebun Ajaib';
+    subtitle = 'Meja Buah Hitung & Kebun Benih';
+    accentHex = '#16A34A';
+    createRoomShell(root, roomW, roomD, wallH, 0xecfccb, 0xfefce8, 0x16a34a, disposables);
+    makeWallBanner(root, 'PONDOK KEBUN AJAIB', 'Hitung Buah · Tanam Biji · Alam Segar', '#16a34a', 0, 3.35, -roomD / 2 + 0.24, 0, 5.2, 1.25, maxAniso, disposables);
+    makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Kebun Ajaib', '#059669', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
+
+    const deskG = new THREE.Group();
+    deskG.position.set(-2.5, 0, -2.5);
+    const deskTop = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.9, 1.3),
+      new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.7 })
+    );
+    deskTop.position.y = 0.45;
+    const apple = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+    );
+    apple.position.set(-0.5, 1.12, 0);
+    const sprout = new THREE.Mesh(
+      new THREE.ConeGeometry(0.26, 0.6, 8),
+      new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.55 })
+    );
+    sprout.position.set(0.5, 1.2, 0);
+    const deskOrb = makeInteriorStationOrb(0x16a34a, disposables);
+    deskG.add(deskTop, apple, sprout, deskOrb);
+    root.add(deskG);
+    boxColliders.push({ minX: -3.9, maxX: -1.1, minZ: -3.3, maxZ: -1.7 });
+
+    stations.push({
+      id: 'int-kebun-meja',
+      category: 'fruit-basket',
+      label: 'Meja Panen & Hitung Buah',
+      sublabel: 'Latihan Hitung & Jaring Kubus',
+      x: -2.5,
+      z: -2.5,
+      radius: 2.4,
+      detailText: 'Hitung hasil panen kebun dan pelajari pertumbuhan tanaman!',
+      mesh: deskG,
+      statusMesh: deskOrb,
+    });
+
+    const bench = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 0.48, 0.72),
+      new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.72 })
+    );
+    bench.position.set(3.2, 0.24, 1.8);
+    root.add(bench);
+    boxColliders.push({ minX: 3.2 - 1.12, maxX: 3.2 + 1.12, minZ: 1.8 - 0.38, maxZ: 1.8 + 0.38, seatId: 'seat-pondok-kebun' });
+    seats.push({
+      id: 'seat-pondok-kebun',
+      label: 'Bangku Pondok Kebun',
+      x: 3.2,
+      seatTopY: 0.48,
+      z: 1.8,
+      facingYaw: Math.PI,
+      style: 'bench',
+      locationContext: 'home',
+    });
+
+    addInteriorNpc(
+      root,
+      {
+        id: 'int-npc-ibu-ani',
+        name: 'Ibu Ani',
+        role: 'Guru Kebun Ajaib',
+        roleStyle: 'farmer',
+        x: 2.6,
+        z: -2.0,
+        facingY: -0.5,
+        greeting: 'Selamat datang di Pondok Kebun Ajaib! Ayo hitung buah apel segar!',
+        story: 'Tumbuhan butuh air dan matahari agar subur dan berbuah lebat.',
+        trivia: {
+          question: 'Ada 4 apel di keranjang, ditambah 3 apel lagi. Jumlahnya adalah...',
+          options: ['6 apel', '7 apel', '8 apel'],
+          correctIndex: 1,
+          rewardCoins: 20,
+          rewardScore: 120,
+          explanation: '4 + 3 = 7 apel.',
+        },
+        colors: { skin: 0xf1c29b, hair: 0x1e293b, shirt: 0xfefce8, vest: 0x16a34a, pants: 0x365314, scarf: 0xfbbf24 },
+      },
+      npcEntries,
+      circleColliders,
+      { animMode: 'talking' }
+    );
+  } else if (id === 'pos-hutan') {
+    title = 'Pos Peneliti Hutan Misteri';
+    subtitle = 'Pengamatan Flora, Satwa & Alam';
+    accentHex = '#059669';
+    createRoomShell(root, roomW, roomD, wallH, 0xd1fae5, 0xecfdf5, 0x059669, disposables);
+    makeWallBanner(root, 'POS PENELITI HUTAN', 'Kenali Hewan · Tumbuhan · Zona Aman', '#059669', 0, 3.35, -roomD / 2 + 0.24, 0, 5.2, 1.25, maxAniso, disposables);
+    makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Hutan Misteri', '#047857', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
+
+    const tableG = new THREE.Group();
+    tableG.position.set(0, 0, -2.8);
+    const tbl = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 0.9, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 })
+    );
+    tbl.position.y = 0.45;
+    const leaf = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.32, 0),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.45 })
+    );
+    leaf.position.set(0, 1.15, 0);
+    const posOrb = makeInteriorStationOrb(0x059669, disposables);
+    tableG.add(tbl, leaf, posOrb);
+    root.add(tableG);
+    boxColliders.push({ minX: -1.5, maxX: 1.5, minZ: -3.6, maxZ: -2.0 });
+
+    stations.push({
+      id: 'int-pos-hutan-lab',
+      category: 'learn-spot',
+      label: 'Meja Pengamatan Flora & Satwa',
+      sublabel: 'Buka Buku Alam & Pancaindra',
+      x: 0,
+      z: -2.8,
+      radius: 2.5,
+      detailText: 'Catat ciri tumbuhan dan hewan hutan bersama Kak Rimba!',
+      mesh: tableG,
+      statusMesh: posOrb,
+    });
+
+    const hutanBench = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 0.48, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 })
+    );
+    hutanBench.position.set(-3.6, 0.24, 1.8);
+    root.add(hutanBench);
+    boxColliders.push({ minX: -3.6 - 1.08, maxX: -3.6 + 1.08, minZ: 1.8 - 0.38, maxZ: 1.8 + 0.38, seatId: 'seat-pos-hutan' });
+    seats.push({
+      id: 'seat-pos-hutan',
+      label: 'Bangku Pos Hutan',
+      x: -3.6,
+      seatTopY: 0.48,
+      z: 1.8,
+      facingYaw: Math.PI,
+      style: 'bench',
+      locationContext: 'home',
+    });
+
+    addInteriorNpc(
+      root,
+      {
+        id: 'int-npc-kak-rimba',
+        name: 'Kak Rimba',
+        role: 'Peneliti Hutan Cilik',
+        roleStyle: 'farmer',
+        x: 3.0,
+        z: -1.5,
+        facingY: -0.6,
+        greeting: 'Selamat datang di Pos Hutan! Di luar sana ada Zona Aman Hijau lho.',
+        story: 'Menjaga kebersihan hutan membuat pohon dan satwa hidup nyaman.',
+        trivia: {
+          question: 'Indra tubuh untuk mencium harumnya bunga hutan adalah...',
+          options: ['Hidung', 'Telinga', 'Kulit'],
+          correctIndex: 0,
+          rewardCoins: 20,
+          rewardScore: 120,
+          explanation: 'Hidung adalah indra penciuman.',
+        },
+        colors: { skin: 0xd9a074, hair: 0x0f172a, shirt: 0xecfdf5, vest: 0x059669, pants: 0x365314, scarf: 0xf59e0b },
+      },
+      npcEntries,
+      circleColliders,
+      { animMode: 'talking' }
+    );
+  } else if (id === 'balai-pantai') {
+    title = 'Balai Pantai & Seni Warna';
+    subtitle = 'Studio Bentuk, Warna & Gerak Sehat';
+    accentHex = '#0891B2';
+    createRoomShell(root, roomW, roomD, wallH, 0xe0f2fe, 0xf0f9ff, 0x0891b2, disposables);
+    makeWallBanner(root, 'BALAI PANTAI & WARNA', 'Bentuk Bangun · Warna Primer · Musik', '#0891b2', 0, 3.35, -roomD / 2 + 0.24, 0, 5.2, 1.25, maxAniso, disposables);
+    makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Pantai dan Laut', '#0e7490', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
+
+    const artTableG = new THREE.Group();
+    artTableG.position.set(0, 0, -2.7);
+    const tbl = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 0.9, 1.35),
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 })
+    );
+    tbl.position.y = 0.45;
+    const cube = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.45, 0.45),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+    );
+    cube.position.set(-0.6, 1.14, 0);
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3 })
+    );
+    ball.position.set(0.6, 1.14, 0);
+    const pantaiOrb = makeInteriorStationOrb(0x0891b2, disposables);
+    artTableG.add(tbl, cube, ball, pantaiOrb);
+    root.add(artTableG);
+    boxColliders.push({ minX: -1.5, maxX: 1.5, minZ: -3.5, maxZ: -1.9 });
+
+    stations.push({
+      id: 'int-balai-pantai-warna',
+      category: 'shape-color-pad',
+      label: 'Meja Bentuk & Warna',
+      sublabel: 'Pelajari Warna & Bangun 3D',
+      x: 0,
+      z: -2.7,
+      radius: 2.5,
+      detailText: 'Amati bentuk kotak, bola, dan campur warna cerah!',
+      mesh: artTableG,
+      statusMesh: pantaiOrb,
+    });
+
+    const pantaiBench = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 0.48, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.65 })
+    );
+    pantaiBench.position.set(3.5, 0.24, 1.8);
+    root.add(pantaiBench);
+    boxColliders.push({ minX: 3.5 - 1.08, maxX: 3.5 + 1.08, minZ: 1.8 - 0.38, maxZ: 1.8 + 0.38, seatId: 'seat-balai-pantai' });
+    seats.push({
+      id: 'seat-balai-pantai',
+      label: 'Bangku Balai Pantai',
+      x: 3.5,
+      seatTopY: 0.48,
+      z: 1.8,
+      facingYaw: Math.PI,
+      style: 'bench',
+      locationContext: 'park',
+    });
+
+    addInteriorNpc(
+      root,
+      {
+        id: 'int-npc-kak-lala-pantai',
+        name: 'Kak Lala',
+        role: 'Pemandu Warna & Bentuk',
+        roleStyle: 'artist',
+        x: -3.2,
+        z: -1.5,
+        facingY: 0.6,
+        greeting: 'Halo seniman cilik! Campur warna biru dan kuning untuk membuat hijau!',
+        story: 'Pantai yang bersih juga tempat seru untuk senam sehat dan menggambar!',
+        trivia: {
+          question: 'Campuran warna merah dan kuning menghasilkan warna...',
+          options: ['Oranye / Jingga', 'Hitam', 'Biru'],
+          correctIndex: 0,
+          rewardCoins: 20,
+          rewardScore: 120,
+          explanation: 'Merah + Kuning = Jingga (Oranye).',
+        },
+        colors: { skin: 0xf1c29b, hair: 0x3b0764, shirt: 0xfaf5ff, vest: 0x0891b2, pants: 0x1e293b, scarf: 0xf43f5e },
+      },
+      npcEntries,
+      circleColliders,
+      { animMode: 'talking' }
+    );
+  } else if (id === 'pura-agung' || id === 'vihara-teratai' || id === 'klenteng-harmoni') {
+    const isHindu = id === 'pura-agung';
+    const isBuddha = id === 'vihara-teratai';
+    title = isHindu ? 'Pura Agung Sari' : isBuddha ? 'Vihara Teratai' : 'Klenteng Harmoni';
+    subtitle = isHindu ? 'Tri Hita Karana & Tri Kaya' : isBuddha ? 'Cinta Kasih (Metta) & Damai' : 'Bakti (Xiao) & Jujur (Xin)';
+    accentHex = isHindu ? '#D97706' : isBuddha ? '#CA8A04' : '#DC2626';
+    const wallHex = isHindu ? 0xfef3c7 : isBuddha ? 0xfffbeb : 0xfef2f2;
+    const trimHex = isHindu ? 0xb45309 : isBuddha ? 0xca8a04 : 0xdc2626;
+    createRoomShell(root, roomW, roomD, wallH, 0xfef9c3, wallHex, trimHex, disposables);
+    makeWallBanner(root, title.toUpperCase(), subtitle, accentHex, 0, 3.35, -roomD / 2 + 0.24, 0, 5.2, 1.25, maxAniso, disposables);
+    makeWallBanner(root, 'PINTU KELUAR [E]', 'Kembali ke Sekolah Petualang', '#059669', 0, 3.15, roomD / 2 - 0.24, Math.PI, 2.7, 0.85, maxAniso, disposables);
+
+    const altarG = new THREE.Group();
+    altarG.position.set(0, 0, -3.2);
+    const pedestal = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.9, 1.2),
+      new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.55 })
+    );
+    pedestal.position.y = 0.45;
+    const altarOrb = makeInteriorStationOrb(trimHex, disposables);
+    altarG.add(pedestal, altarOrb);
+    root.add(altarG);
+    boxColliders.push({ minX: -1.4, maxX: 1.4, minZ: -4.0, maxZ: -2.4 });
+
+    stations.push({
+      id: `int-${id}-station`,
+      category: 'learn-spot',
+      label: `Meja Doa & Nilai ${title}`,
+      sublabel: 'Pelajari Doa & Budi Pekerti',
+      x: 0,
+      z: -3.2,
+      radius: 2.6,
+      detailText: `Berdoa tenang dan pelajari kebaikan di ${title}!`,
+      mesh: altarG,
+      statusMesh: altarOrb,
+    });
+
+    const cushion = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.24, 0.9),
+      new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.8 })
+    );
+    cushion.position.set(-2.6, 0.12, 0.8);
+    root.add(cushion);
+    seats.push({
+      id: `seat-${id}`,
+      label: `Tempat Duduk Doa ${title}`,
+      x: -2.6,
+      seatTopY: 0.24,
+      z: 0.8,
+      facingYaw: Math.PI,
+      style: 'cushion',
+      locationContext: 'prayer',
+    });
+
+    addInteriorNpc(
+      root,
+      {
+        id: `int-npc-${id}`,
+        name: isHindu ? 'Pak Made' : isBuddha ? 'Kak Ananda' : 'Guru Mei Ling',
+        role: isHindu ? 'Pembimbing Hindu' : isBuddha ? 'Pembina Vihara' : 'Pembimbing Khonghucu',
+        roleStyle: isHindu ? 'agama-hindu' : isBuddha ? 'agama-buddha' : 'agama-khonghucu',
+        x: 2.8,
+        z: -1.2,
+        facingY: -0.6,
+        greeting: isHindu ? 'Om Swastyastu! Mari belajar berbuat baik.' : isBuddha ? 'Namo Buddhaya! Mari sebarkan cinta kasih.' : 'Wei De Dong Tian! Mari belajar hormat pada orang tua.',
+        story: 'Duduk tenang dan berdoa membuat hati damai sebelum belajar.',
+        trivia: {
+          question: 'Sikap baik kepada orang tua dan teman adalah...',
+          options: ['Sopan dan saling menolong', 'Berteriak keras', 'Membantah'],
+          correctIndex: 0,
+          rewardCoins: 20,
+          rewardScore: 120,
+          explanation: 'Sopan dan saling menolong membuat semua hidup rukun.',
+        },
+        colors: { skin: 0xe6b48a, hair: 0x1e293b, shirt: 0xfffbeb, vest: trimHex, pants: 0x334155, scarf: 0xfbbf24 },
+      },
+      npcEntries,
+      circleColliders,
+      { animMode: 'talking' }
     );
   }
 

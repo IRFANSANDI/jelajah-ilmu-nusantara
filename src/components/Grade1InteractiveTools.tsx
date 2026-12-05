@@ -1424,16 +1424,19 @@ export function Grade1InteractiveLabModal({
                 </div>
               )}
 
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-extrabold text-emerald-900">
+              <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="font-extrabold text-blue-950">
                     Tas Panen Kebun: {bag.goodFruits} Buah Segar · {bag.rottenFruits} Buah Busuk · {bag.eatenFruits} Dimakan
                   </p>
-                  <p className="text-xs text-emerald-800">
+                  <p className="font-mono text-xs font-extrabold text-orange-700 tabular-nums">
+                    Hitungan Sisa: ({bag.goodFruits + bag.eatenFruits} buah awal) − ({bag.eatenFruits} dimakan) = {bag.goodFruits} buah segar
+                  </p>
+                  <p className="text-xs text-slate-600">
                     {activityMode === 'addition-orchard'
                       ? 'Hitung jumlah buah segar + buah di meja kebun untuk melatih penjumlahan!'
                       : activityMode === 'subtraction-orchard'
-                      ? 'Coba makan 1 buah segar lalu amati pengurangan jumlah buah di tasmu!'
+                      ? 'Ketuk Makan 1 Buah lalu amati pengurangan sisa buah segar secara langsung!'
                       : 'Coba makan 1 buah segar atau putar jaring-jaring Kubus & Balok 3D di bawah!'}
                   </p>
                 </div>
@@ -1441,16 +1444,22 @@ export function Grade1InteractiveLabModal({
                   type="button"
                   disabled={bag.goodFruits <= 0}
                   onClick={() => {
+                    const before = bag.goodFruits;
                     onMutateBag('eat-fruit');
-                    onReward(2, 15, 5, 'Nyam! Kamu makan 1 buah segar. Jumlah buah berkurang 1!');
+                    onReward(
+                      2,
+                      15,
+                      5,
+                      `Nyam! ${before} − 1 = ${Math.max(0, before - 1)} buah segar tersisa di keranjang!`
+                    );
                   }}
-                  className={`min-h-[40px] px-3.5 py-2 rounded-xl font-extrabold text-xs cursor-pointer ${
+                  className={`min-h-[44px] px-4 py-2 rounded-xl font-extrabold text-xs cursor-pointer ${
                     bag.goodFruits > 0
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-sm'
                       : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  Makan 1 Buah (-1)
+                  Makan 1 Buah (−1)
                 </button>
               </div>
               <CubeFoldingLab

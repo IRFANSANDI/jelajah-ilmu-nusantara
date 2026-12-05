@@ -17,6 +17,8 @@ import {
 import {
   buildGrade1OpenWorldAddons,
   Grade1DoorTrigger,
+  Grade1PlaygroundRuntimeRefs,
+  Grade1RegionGateVisual,
 } from './grade1OpenWorldLayout';
 import { Grade1SeatSpot } from './characterAnimation';
 import { NpcDefinition } from './worldData';
@@ -90,6 +92,8 @@ export interface Grade1WorldRuntime {
   safeZones: Grade1SafeZone[];
   easelTargets: Grade1EaselTarget[];
   doorTriggers: Grade1DoorTrigger[];
+  regionGates?: Grade1RegionGateVisual[];
+  playground?: Grade1PlaygroundRuntimeRefs;
   exteriorSeats: Grade1SeatSpot[];
   openWorldNpcs: NpcDefinition[];
   boxColliders: BoxCollider[];
@@ -105,8 +109,8 @@ export const GRADE1_PICKUP_ITEMS: Grade1PickupItemDef[] = [
     kind: 'word-block',
     targetZoneId: 'rumah-huruf',
     targetLabel: 'Rumah Huruf',
-    x: -12.6,
-    z: 9.8,
+    x: -119.5,
+    z: 6.2,
     colorHex: 0x0284c7,
     learnMessage: 'Hebat! Suku kata BO + LA dibaca BOLA di Rumah Huruf! (+15 Koin, +20 XP)',
   },
@@ -117,8 +121,8 @@ export const GRADE1_PICKUP_ITEMS: Grade1PickupItemDef[] = [
     kind: 'vowel-card',
     targetZoneId: 'rumah-huruf',
     targetLabel: 'Rumah Huruf',
-    x: -2.2,
-    z: 5.2,
+    x: -106.5,
+    z: 6.2,
     colorHex: 0xef4444,
     learnMessage: 'Pintar! Kamu menyusun huruf vokal A, I, U, E, O di Rumah Huruf! (+15 Koin, +20 XP)',
   },
@@ -129,8 +133,8 @@ export const GRADE1_PICKUP_ITEMS: Grade1PickupItemDef[] = [
     kind: 'fruit-basket',
     targetZoneId: 'taman-angka',
     targetLabel: 'Taman Angka',
-    x: -7.6,
-    z: -2.6,
+    x: -112.0,
+    z: 6.5,
     colorHex: 0xf59e0b,
     learnMessage: 'Benar! 3 apel + 2 jeruk = 5 buah segar di Taman Angka! (+15 Koin, +20 XP)',
   },
@@ -141,8 +145,8 @@ export const GRADE1_PICKUP_ITEMS: Grade1PickupItemDef[] = [
     kind: 'storybook',
     targetZoneId: 'perpustakaan',
     targetLabel: 'Perpustakaan',
-    x: 16.8,
-    z: -5.2,
+    x: -101.0,
+    z: 8.2,
     colorHex: 0x10b981,
     learnMessage: 'Bagus! Buku Cerita Nusantara tersimpan rapi di rak Perpustakaan! (+20 Koin, +25 XP)',
   },
@@ -439,11 +443,11 @@ function buildTamanAngka(
   disposables: Array<{ dispose: () => void }>
 ): { group: THREE.Group; numberPads: Grade1NumberPad[]; collider: CircleCollider } {
   const group = new THREE.Group();
-  const centerX = -3.6;
-  const centerZ = -9.6;
+  const centerX = -112.0;
+  const centerZ = 14.8;
 
   // Paved colorful base mat
-  const baseY = getRawTerrainHeight(centerX, centerZ);
+  const baseY = getRawTerrainHeight(centerX, centerZ, 1);
   const plazaMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 });
   const borderMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 });
   const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 });
@@ -513,7 +517,7 @@ function buildTamanAngka(
     const angle = -Math.PI * 0.72 + (i / 4) * (Math.PI * 1.44);
     const px = centerX + Math.sin(angle) * 2.55;
     const pz = centerZ + 0.45 + Math.cos(angle) * 1.75;
-    const py = getWalkableHeight(px, pz);
+    const py = getWalkableHeight(px, pz, 1);
 
     const tex = createLabelCanvasTexture(
       String(num),
@@ -561,228 +565,6 @@ function buildTamanAngka(
   };
 }
 
-function buildPlayground(
-  woodTex: THREE.CanvasTexture,
-  maxAniso: number,
-  disposables: Array<{ dispose: () => void }>
-): {
-  group: THREE.Group;
-  trampoline: {
-    x: number;
-    z: number;
-    radius: number;
-    padMesh: THREE.Mesh;
-    bounceAnim: number;
-  };
-  swingPivot: THREE.Group;
-  swingPos: { x: number; z: number };
-  seesawBeam: THREE.Group;
-  boxColliders: BoxCollider[];
-  circleColliders: CircleCollider[];
-} {
-  const group = new THREE.Group();
-  const boxColliders: BoxCollider[] = [];
-  const circleColliders: CircleCollider[] = [];
-
-  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 });
-  const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 });
-  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.42 });
-  const blueMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 });
-  const greenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.45 });
-  disposables.push(woodMat, redMat, yellowMat, blueMat, greenMat);
-
-  // Welcome sign for Taman Bermain Edukasi
-  const pgSignX = -15.6;
-  const pgSignZ = 10.6;
-  const pgSignY = getRawTerrainHeight(pgSignX, pgSignZ);
-  const pgSignGroup = new THREE.Group();
-  pgSignGroup.position.set(pgSignX, pgSignY, pgSignZ);
-  pgSignGroup.rotation.y = 0.2;
-  const pgPost = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.2, 8), woodMat);
-  pgPost.position.y = 1.1;
-  pgPost.castShadow = true;
-  const pgBanner = createSignBanner(
-    'TAMAN BERMAIN',
-    'Trampolin · Ayunan · Perosotan',
-    '#10b981',
-    3.1,
-    0.95,
-    maxAniso,
-    disposables
-  );
-  pgBanner.position.set(0, 2.35, 0);
-  pgSignGroup.add(pgPost, pgBanner);
-  group.add(pgSignGroup);
-  circleColliders.push({ x: pgSignX, z: pgSignZ, radius: 0.45 });
-
-  // 1. Trampolin Pelangi (-15.0, 12.6) - Step on to bounce high!
-  const trX = -15.0;
-  const trZ = 12.6;
-  const trY = getRawTerrainHeight(trX, trZ);
-  const trGroup = new THREE.Group();
-  trGroup.position.set(trX, trY, trZ);
-
-  const trRim = new THREE.Mesh(
-    new THREE.TorusGeometry(1.45, 0.18, 10, 24),
-    redMat
-  );
-  trRim.rotation.x = Math.PI / 2;
-  trRim.position.y = 0.34;
-  trRim.castShadow = true;
-  trGroup.add(trRim);
-
-  const trPad = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.36, 1.36, 0.14, 24),
-    blueMat
-  );
-  trPad.position.y = 0.34;
-  trPad.receiveShadow = true;
-  trGroup.add(trPad);
-
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 8), yellowMat);
-    leg.position.set(Math.cos(a) * 1.32, 0.17, Math.sin(a) * 1.32);
-    trGroup.add(leg);
-  }
-  group.add(trGroup);
-
-  // 2. Ayunan Ceria (Swing Set) at (-18.8, 13.6)
-  const swX = -18.8;
-  const swZ = 13.6;
-  const swY = getRawTerrainHeight(swX, swZ);
-  const swGroup = new THREE.Group();
-  swGroup.position.set(swX, swY, swZ);
-  swGroup.rotation.y = 0.45;
-
-  [-1.55, 1.55].forEach((sideX) => {
-    const legA = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.2, 8), yellowMat);
-    legA.position.set(sideX, 1.45, -0.75);
-    legA.rotation.x = 0.25;
-    legA.castShadow = true;
-    const legB = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.2, 8), yellowMat);
-    legB.position.set(sideX, 1.45, 0.75);
-    legB.rotation.x = -0.25;
-    legB.castShadow = true;
-    swGroup.add(legA, legB);
-  });
-
-  const topBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 8), redMat);
-  topBeam.rotation.z = Math.PI / 2;
-  topBeam.position.y = 2.9;
-  topBeam.castShadow = true;
-  swGroup.add(topBeam);
-
-  const swingPivot = new THREE.Group();
-  swingPivot.position.y = 2.9;
-  [-0.65, 0.65].forEach((sx) => {
-    [-0.36, 0.36].forEach((ropeOff) => {
-      const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.0, 6), woodMat);
-      rope.position.set(sx + ropeOff, -1.0, 0);
-      swingPivot.add(rope);
-    });
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.1, 0.42), blueMat);
-    seat.position.set(sx, -2.02, 0);
-    seat.castShadow = true;
-    swingPivot.add(seat);
-  });
-  swGroup.add(swingPivot);
-  group.add(swGroup);
-  circleColliders.push({ x: swX, z: swZ, radius: 1.5 });
-
-  // 3. Jungkat-Jungkit (Seesaw) at (-13.2, 16.0)
-  const ssX = -13.2;
-  const ssZ = 16.0;
-  const ssY = getRawTerrainHeight(ssX, ssZ);
-  const ssGroup = new THREE.Group();
-  ssGroup.position.set(ssX, ssY, ssZ);
-  ssGroup.rotation.y = -0.35;
-
-  const fulcrum = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.75, 4), greenMat);
-  fulcrum.position.y = 0.375;
-  fulcrum.rotation.y = Math.PI / 4;
-  fulcrum.castShadow = true;
-  ssGroup.add(fulcrum);
-
-  const seesawBeam = new THREE.Group();
-  seesawBeam.position.y = 0.76;
-  const plank = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 0.56), yellowMat);
-  plank.castShadow = true;
-  seesawBeam.add(plank);
-  [-1.35, 1.35].forEach((hx, idx) => {
-    const seat = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.12, 0.52),
-      idx === 0 ? redMat : blueMat
-    );
-    seat.position.set(hx, 0.1, 0);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.36, 8), woodMat);
-    handle.position.set(hx * 0.78, 0.25, 0);
-    seesawBeam.add(seat, handle);
-  });
-  ssGroup.add(seesawBeam);
-  group.add(ssGroup);
-  circleColliders.push({ x: ssX, z: ssZ, radius: 1.35 });
-
-  // 4. Perosotan Pelangi (Rainbow Slide) at (-18.4, 17.5)
-  const slX = -18.4;
-  const slZ = 17.5;
-  const slY = getRawTerrainHeight(slX, slZ);
-  const slGroup = new THREE.Group();
-  slGroup.position.set(slX, slY, slZ);
-  slGroup.rotation.y = 0.75;
-
-  [
-    [-0.65, -0.65],
-    [0.65, -0.65],
-    [-0.65, 0.65],
-    [0.65, 0.65],
-  ].forEach(([lx, lz]) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 2.4, 8), woodMat);
-    leg.position.set(lx, 1.2, lz);
-    leg.castShadow = true;
-    slGroup.add(leg);
-  });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 1.5), yellowMat);
-  deck.position.y = 2.15;
-  deck.castShadow = true;
-  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.9, 4), redMat);
-  canopy.position.y = 3.25;
-  canopy.rotation.y = Math.PI / 4;
-  slGroup.add(deck, canopy);
-
-  // Slide chute angled forward
-  const chute = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.16, 3.2), blueMat);
-  chute.position.set(0, 1.15, 1.85);
-  chute.rotation.x = 0.62;
-  chute.castShadow = true;
-  slGroup.add(chute);
-
-  // Ladder rungs on the back
-  for (let r = 0; r < 5; r++) {
-    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.9, 6), greenMat);
-    rung.rotation.z = Math.PI / 2;
-    rung.position.set(0, 0.4 + r * 0.42, -0.78);
-    slGroup.add(rung);
-  }
-  group.add(slGroup);
-  boxColliders.push({
-    minX: slX - 1.5,
-    maxX: slX + 1.5,
-    minZ: slZ - 1.5,
-    maxZ: slZ + 1.5,
-  });
-
-  return {
-    group,
-    trampoline: { x: trX, z: trZ, radius: 1.45, padMesh: trPad, bounceAnim: 0 },
-    swingPivot,
-    swingPos: { x: swX, z: swZ },
-    seesawBeam,
-    boxColliders,
-    circleColliders,
-  };
-}
-
 function buildDeliveryPedestal(
   id: Grade1ZoneId,
   label: string,
@@ -795,7 +577,7 @@ function buildDeliveryPedestal(
   disposables: Array<{ dispose: () => void }>
 ): Grade1TargetPedestal {
   const root = new THREE.Group();
-  const y = getWalkableHeight(x, z);
+  const y = getWalkableHeight(x, z, 1);
   root.position.set(x, y, z);
 
   const baseMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
@@ -897,7 +679,13 @@ export function buildGrade1World(
     return {
       subjectId,
       root,
+      trampoline: ow.playground.trampoline,
+      swingPivot: ow.playground.swingPivot,
       swingBoost: 0,
+      swingPos: ow.playground.swingPos,
+      seesawBeam: ow.playground.seesawBeam,
+      regionGates: ow.regionGates,
+      playground: ow.playground,
       numberPads: [],
       numberSequenceDone: false,
       pickups: [],
@@ -915,41 +703,46 @@ export function buildGrade1World(
     };
   }
 
-  // BAHASA INDONESIA — Desa Huruf dan Cerita (Rumah Huruf, Perpustakaan, Taman Angka, Playground & Pickups)
-  const rumahX = -15.5;
-  const rumahZ = -4.2;
+  // BAHASA INDONESIA — Desa Ceria south clearing (Rumah Huruf, Perpustakaan, Taman Angka & Pickups)
+  const rumahX = -121.0;
+  const rumahZ = 10.5;
   const rumah = buildRumahHuruf(woodTex, maxAniso, disposables);
-  rumah.position.set(rumahX, getRawTerrainHeight(rumahX, rumahZ) - 0.1, rumahZ);
-  rumah.rotation.y = 0.2;
+  rumah.position.set(rumahX, getRawTerrainHeight(rumahX, rumahZ, 1) - 0.1, rumahZ);
+  rumah.rotation.y = Math.PI - 0.25;
   root.add(rumah);
   boxColliders.push({
     minX: rumahX - 3.3,
     maxX: rumahX + 3.3,
     minZ: rumahZ - 2.9,
     maxZ: rumahZ + 2.9,
+    cx: rumahX,
+    cz: rumahZ,
+    halfW: 3.3,
+    halfD: 2.9,
+    rotY: Math.PI - 0.25,
   });
 
-  const perpusX = -21.5;
-  const perpusZ = 7.5;
+  const perpusX = -103.0;
+  const perpusZ = 10.5;
   const perpus = buildPerpustakaan(woodTex, roofTex, maxAniso, disposables);
-  perpus.position.set(perpusX, getRawTerrainHeight(perpusX, perpusZ) - 0.1, perpusZ);
-  perpus.rotation.y = 1.9;
+  perpus.position.set(perpusX, getRawTerrainHeight(perpusX, perpusZ, 1) - 0.1, perpusZ);
+  perpus.rotation.y = Math.PI + 0.25;
   root.add(perpus);
   boxColliders.push({
     minX: perpusX - 3.3,
     maxX: perpusX + 3.3,
     minZ: perpusZ - 2.9,
     maxZ: perpusZ + 2.9,
+    cx: perpusX,
+    cz: perpusZ,
+    halfW: 3.3,
+    halfD: 2.9,
+    rotY: Math.PI + 0.25,
   });
 
   const tamanAngka = buildTamanAngka(woodTex, maxAniso, disposables);
   root.add(tamanAngka.group);
   circleColliders.push(tamanAngka.collider);
-
-  const playground = buildPlayground(woodTex, maxAniso, disposables);
-  root.add(playground.group);
-  boxColliders.push(...playground.boxColliders);
-  circleColliders.push(...playground.circleColliders);
 
   const pedestals: Grade1TargetPedestal[] = [
     buildDeliveryPedestal(
@@ -958,8 +751,8 @@ export function buildGrade1World(
       'Letakkan Kartu/Balok',
       0xdc2626,
       '#dc2626',
-      -14.4,
-      -0.3,
+      -118.2,
+      6.6,
       maxAniso,
       disposables
     ),
@@ -969,8 +762,8 @@ export function buildGrade1World(
       'Hitung Buah & Angka',
       0xf59e0b,
       '#d97706',
-      -3.6,
-      -6.2,
+      -112.0,
+      10.2,
       maxAniso,
       disposables
     ),
@@ -980,8 +773,8 @@ export function buildGrade1World(
       'Simpan Buku Cerita',
       0x0284c7,
       '#0284c7',
-      -17.6,
-      6.1,
+      -105.8,
+      6.6,
       maxAniso,
       disposables
     ),
@@ -994,7 +787,7 @@ export function buildGrade1World(
   const pickups: Grade1ActivePickup[] = GRADE1_PICKUP_ITEMS.map((item) => {
     const built = createCarriedItemMesh(item.kind, item.colorHex, maxAniso);
     disposables.push(...built.disposables);
-    const y = getWalkableHeight(item.x, item.z) + 0.75;
+    const y = getWalkableHeight(item.x, item.z, 1) + 0.75;
     built.group.position.set(item.x, y, item.z);
     built.group.scale.setScalar(1.35);
     root.add(built.group);
@@ -1011,11 +804,13 @@ export function buildGrade1World(
   return {
     subjectId,
     root,
-    trampoline: playground.trampoline,
-    swingPivot: playground.swingPivot,
+    trampoline: ow.playground.trampoline,
+    swingPivot: ow.playground.swingPivot,
     swingBoost: 0,
-    swingPos: playground.swingPos,
-    seesawBeam: playground.seesawBeam,
+    swingPos: ow.playground.swingPos,
+    seesawBeam: ow.playground.seesawBeam,
+    regionGates: ow.regionGates,
+    playground: ow.playground,
     numberPads: tamanAngka.numberPads,
     numberSequenceDone: false,
     pickups,

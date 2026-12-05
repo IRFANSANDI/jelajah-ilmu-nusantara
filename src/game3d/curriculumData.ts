@@ -1,5 +1,6 @@
 import { GradeNumber, SubjectId } from './inventoryData';
-import { PlayerProgress3D } from './curriculum/types';
+import { BabOrder, PlayerProgress3D } from './curriculum/types';
+import { getPlaygroundAnchor, getRoadCenterZ, getRoadTangentYaw } from './terrain';
 import { CollectibleSpawn, NpcDefinition } from './worldData';
 
 export {
@@ -8,7 +9,7 @@ export {
   loadPlayerProgress,
   savePlayerProgress,
 } from './curriculum/types';
-export type { PlayerProgress3D } from './curriculum/types';
+export type { BabOrder, PlayerProgress3D } from './curriculum/types';
 
 export interface WorldTheme3D {
   grade: GradeNumber;
@@ -60,7 +61,7 @@ export interface BabQuestion {
 export interface BabDefinition {
   id: string;
   grade: GradeNumber;
-  babOrder: 1 | 2 | 3 | 4;
+  babOrder: BabOrder;
   title: string;
   subtitle: string;
   subjectsCovered: SubjectId[];
@@ -78,113 +79,102 @@ export interface BabDefinition {
 
 export type { GradeNumber };
 
-export function getBabId(grade: GradeNumber, babOrder: 1 | 2 | 3 | 4): string {
+export function getBabId(grade: GradeNumber, babOrder: BabOrder): string {
   return `k${grade}-b${babOrder}`;
 }
 
 export function isBabUnlocked(
   progress: PlayerProgress3D,
   grade: GradeNumber,
-  babOrder: 1 | 2 | 3 | 4
+  babOrder: BabOrder
 ): boolean {
   if (babOrder === 1) return true;
-  const prevBabId = getBabId(grade, (babOrder - 1) as 1 | 2 | 3 | 4);
+  const prevBabId = getBabId(grade, (babOrder - 1) as BabOrder);
   return progress.completedBabs.includes(prevBabId);
 }
 
 export function getGradeCompletedCount(progress: PlayerProgress3D, grade: GradeNumber): number {
   let count = 0;
-  for (let b = 1 as 1 | 2 | 3 | 4; b <= 4; b = (b + 1) as 1 | 2 | 3 | 4) {
+  for (let b = 1 as BabOrder; b <= 6; b = (b + 1) as BabOrder) {
     if (progress.completedBabs.includes(getBabId(grade, b))) count++;
   }
   return count;
 }
 
-// Shared safe collectible coordinates on dry walkable island terrain
-function createWorldCollectibles(prefix: string, coinBonus = 0): CollectibleSpawn[] {
+// Dry walkable collectible coordinates along each grade's curved adventure road (Grades 5 & 6)
+function createWorldCollectibles(prefix: string, grade: 5 | 6, coinBonus = 0): CollectibleSpawn[] {
+  const rz = (x: number, off = 0) => Number((getRoadCenterZ(x, grade) + off).toFixed(2));
+  const pg = getPlaygroundAnchor(grade);
   return [
-    { id: `${prefix}-c1`, kind: 'coin', x: -8, z: 2.5, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c2`, kind: 'coin', x: -3.5, z: 0.8, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c3`, kind: 'coin', x: 1.0, z: 1.5, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c4`, kind: 'coin', x: 8.5, z: 1.5, valueCoins: 15 + coinBonus, valueScore: 75 },
-    { id: `${prefix}-c5`, kind: 'coin', x: 16.5, z: 4.5, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c6`, kind: 'coin', x: 23.0, z: -6.5, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c7`, kind: 'coin', x: 26.5, z: -14.0, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c8`, kind: 'coin', x: -12.0, z: -10.5, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c9`, kind: 'coin', x: -22.0, z: -15.0, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-c10`, kind: 'coin', x: -26.0, z: 8.0, valueCoins: 10 + coinBonus, valueScore: 50 },
-    { id: `${prefix}-g1`, kind: 'crystal', x: -29.0, z: -20.0, valueCoins: 20 + coinBonus, valueScore: 100 },
-    { id: `${prefix}-g2`, kind: 'crystal', x: 31.0, z: 18.0, valueCoins: 20 + coinBonus, valueScore: 100 },
-    { id: `${prefix}-g3`, kind: 'crystal', x: 2.0, z: 24.0, valueCoins: 20 + coinBonus, valueScore: 100 },
-    { id: `${prefix}-s1`, kind: 'scroll', x: -12.0, z: -24.5, valueCoins: 25, valueScore: 150 },
-    { id: `${prefix}-s2`, kind: 'scroll', x: 32.0, z: -26.5, valueCoins: 25, valueScore: 150 },
-    { id: `${prefix}-s3`, kind: 'scroll', x: 25.0, z: 10.5, valueCoins: 25, valueScore: 150 },
+    { id: `${prefix}-c1`, kind: 'coin', x: -100, z: rz(-100), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-c2`, kind: 'coin', x: -88, z: rz(-88), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-c3`, kind: 'coin', x: -66, z: rz(-66), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-c4`, kind: 'coin', x: -34, z: rz(-34), valueCoins: 15 + coinBonus, valueScore: 75 },
+    { id: `${prefix}-c5`, kind: 'coin', x: pg.x, z: Number(((rz(pg.x) + pg.z) * 0.5).toFixed(2)), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-c6`, kind: 'coin', x: 8, z: rz(8), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-c7`, kind: 'coin', x: 21, z: rz(21), valueCoins: 15 + coinBonus, valueScore: 75 },
+    { id: `${prefix}-c8`, kind: 'coin', x: 55, z: rz(55), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-c9`, kind: 'coin', x: 80, z: rz(80), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-c10`, kind: 'coin', x: 104, z: rz(104), valueCoins: 10 + coinBonus, valueScore: 50 },
+    { id: `${prefix}-g1`, kind: 'crystal', x: -78, z: rz(-78, 4.2), valueCoins: 20 + coinBonus, valueScore: 100 },
+    { id: `${prefix}-g2`, kind: 'crystal', x: pg.x, z: pg.z - 0.5, valueCoins: 20 + coinBonus, valueScore: 100 },
+    { id: `${prefix}-g3`, kind: 'crystal', x: 72, z: rz(72, 4.2), valueCoins: 20 + coinBonus, valueScore: 100 },
+    { id: `${prefix}-s1`, kind: 'scroll', x: -46, z: rz(-46, 4.2), valueCoins: 25, valueScore: 150 },
+    { id: `${prefix}-s2`, kind: 'scroll', x: 0, z: rz(0, 4.2), valueCoins: 25, valueScore: 150 },
+    { id: `${prefix}-s3`, kind: 'scroll', x: 96, z: rz(96, 4.2), valueCoins: 25, valueScore: 150 },
   ];
 }
 
-// Verified dry walkable collectible coordinates for Grade 2 Desa Ceria (East-West river at z ≈ -2)
+// Grade 2 removes free street coin/star/scroll pickups — coins come from harvesting, market sales, doctor/workshop jobs, and completed missions.
 function createGrade2Collectibles(): CollectibleSpawn[] {
-  return [
-    { id: 'k2-c1', kind: 'coin', x: -10.0, z: 13.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c2', kind: 'coin', x: -4.0, z: 13.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c3', kind: 'coin', x: 0.0, z: -2.0, valueCoins: 15, valueScore: 70 },
-    { id: 'k2-c4', kind: 'coin', x: 9.5, z: 13.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c5', kind: 'coin', x: 20.5, z: 10.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c6', kind: 'coin', x: -15.5, z: -16.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c7', kind: 'coin', x: -5.5, z: -16.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c8', kind: 'coin', x: 6.5, z: -16.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c9', kind: 'coin', x: 18.5, z: -16.5, valueCoins: 12, valueScore: 55 },
-    { id: 'k2-c10', kind: 'coin', x: 0.0, z: -22.5, valueCoins: 15, valueScore: 75 },
-    { id: 'k2-g1', kind: 'crystal', x: -25.5, z: 15.0, valueCoins: 24, valueScore: 110 },
-    { id: 'k2-g2', kind: 'crystal', x: 25.0, z: 22.0, valueCoins: 24, valueScore: 110 },
-    { id: 'k2-g3', kind: 'crystal', x: 0.0, z: -36.5, valueCoins: 28, valueScore: 120 },
-    { id: 'k2-s1', kind: 'scroll', x: -18.0, z: 21.0, valueCoins: 25, valueScore: 150 },
-    { id: 'k2-s2', kind: 'scroll', x: -20.0, z: -26.5, valueCoins: 25, valueScore: 150 },
-    { id: 'k2-s3', kind: 'scroll', x: 21.5, z: -26.5, valueCoins: 25, valueScore: 150 },
-  ];
+  return [];
 }
 
-// Verified dry walkable collectible coordinates for Grade 3 Hutan Misteri (river at x ≈ 2)
+// Verified dry walkable collectible coordinates for Grade 3 along crescent jungle trail (creek bridge at x ≈ -82, main bridge at x ≈ 21)
 function createGrade3Collectibles(): CollectibleSpawn[] {
+  const rz = (x: number, off = 0) => Number((getRoadCenterZ(x, 3) + off).toFixed(2));
+  const pg = getPlaygroundAnchor(3);
   return [
-    { id: 'k3-c1', kind: 'coin', x: -16.0, z: 10.0, valueCoins: 14, valueScore: 60 },
-    { id: 'k3-c2', kind: 'coin', x: -10.0, z: 2.0, valueCoins: 14, valueScore: 60 },
-    { id: 'k3-c3', kind: 'coin', x: 2.0, z: 0.0, valueCoins: 18, valueScore: 80 },
-    { id: 'k3-c4', kind: 'coin', x: -18.0, z: -6.0, valueCoins: 14, valueScore: 60 },
-    { id: 'k3-c5', kind: 'coin', x: -22.0, z: 18.0, valueCoins: 14, valueScore: 60 },
-    { id: 'k3-c6', kind: 'coin', x: 14.0, z: 4.0, valueCoins: 14, valueScore: 60 },
-    { id: 'k3-c7', kind: 'coin', x: 18.5, z: -8.0, valueCoins: 14, valueScore: 60 },
-    { id: 'k3-c8', kind: 'coin', x: 19.5, z: 18.0, valueCoins: 14, valueScore: 60 },
-    { id: 'k3-c9', kind: 'coin', x: -21.5, z: -22.0, valueCoins: 16, valueScore: 75 },
-    { id: 'k3-c10', kind: 'coin', x: 14.0, z: 22.0, valueCoins: 16, valueScore: 75 },
-    { id: 'k3-g1', kind: 'crystal', x: -24.5, z: 26.5, valueCoins: 26, valueScore: 120 },
-    { id: 'k3-g2', kind: 'crystal', x: 20.5, z: -16.5, valueCoins: 26, valueScore: 120 },
-    { id: 'k3-g3', kind: 'crystal', x: -21.0, z: -26.5, valueCoins: 28, valueScore: 130 },
-    { id: 'k3-s1', kind: 'scroll', x: -17.5, z: -14.0, valueCoins: 28, valueScore: 160 },
-    { id: 'k3-s2', kind: 'scroll', x: 18.0, z: 14.5, valueCoins: 28, valueScore: 160 },
-    { id: 'k3-s3', kind: 'scroll', x: 22.0, z: 22.5, valueCoins: 30, valueScore: 170 },
+    { id: 'k3-c1', kind: 'coin', x: -100, z: rz(-100), valueCoins: 14, valueScore: 60 },
+    { id: 'k3-c2', kind: 'coin', x: -82, z: rz(-82), valueCoins: 14, valueScore: 60 },
+    { id: 'k3-c3', kind: 'coin', x: -66, z: rz(-66), valueCoins: 18, valueScore: 80 },
+    { id: 'k3-c4', kind: 'coin', x: -34, z: rz(-34), valueCoins: 14, valueScore: 60 },
+    { id: 'k3-c5', kind: 'coin', x: pg.x, z: Number(((rz(pg.x) + pg.z) * 0.5).toFixed(2)), valueCoins: 14, valueScore: 60 },
+    { id: 'k3-c6', kind: 'coin', x: 8, z: rz(8), valueCoins: 14, valueScore: 60 },
+    { id: 'k3-c7', kind: 'coin', x: 21, z: rz(21), valueCoins: 18, valueScore: 80 },
+    { id: 'k3-c8', kind: 'coin', x: 55, z: rz(55), valueCoins: 14, valueScore: 60 },
+    { id: 'k3-c9', kind: 'coin', x: 80, z: rz(80), valueCoins: 16, valueScore: 75 },
+    { id: 'k3-c10', kind: 'coin', x: 104, z: rz(104), valueCoins: 16, valueScore: 75 },
+    { id: 'k3-g1', kind: 'crystal', x: -75, z: rz(-75, 4.0), valueCoins: 26, valueScore: 120 },
+    { id: 'k3-g2', kind: 'crystal', x: pg.x, z: pg.z - 0.5, valueCoins: 26, valueScore: 120 },
+    { id: 'k3-g3', kind: 'crystal', x: 72, z: rz(72, 4.0), valueCoins: 28, valueScore: 130 },
+    { id: 'k3-s1', kind: 'scroll', x: -46, z: rz(-46, 4.0), valueCoins: 28, valueScore: 160 },
+    { id: 'k3-s2', kind: 'scroll', x: 0, z: rz(0, 4.0), valueCoins: 28, valueScore: 160 },
+    { id: 'k3-s3', kind: 'scroll', x: 96, z: rz(96, 4.0), valueCoins: 30, valueScore: 170 },
   ];
 }
 
-// Verified dry walkable collectible coordinates for Grade 4 Pulau Teka-Teki (channel at x ≈ 4)
+// Verified dry walkable collectible coordinates for Grade 4 along archipelago route (channel at x ≈ 21, hub at (-36, 24))
 function createGrade4Collectibles(): CollectibleSpawn[] {
+  const rz = (x: number, off = 0) => Number((getRoadCenterZ(x, 4) + off).toFixed(2));
+  const pg = getPlaygroundAnchor(4);
   return [
-    { id: 'k4-c1', kind: 'coin', x: -14.0, z: 6.0, valueCoins: 16, valueScore: 65 },
-    { id: 'k4-c2', kind: 'coin', x: -8.0, z: 0.0, valueCoins: 16, valueScore: 65 },
-    { id: 'k4-c3', kind: 'coin', x: -17.0, z: -13.0, valueCoins: 16, valueScore: 65 },
-    { id: 'k4-c4', kind: 'coin', x: -24.0, z: 17.5, valueCoins: 16, valueScore: 65 },
-    { id: 'k4-c5', kind: 'coin', x: -19.5, z: 25.0, valueCoins: 16, valueScore: 65 },
-    { id: 'k4-c6', kind: 'coin', x: 14.5, z: 0.0, valueCoins: 18, valueScore: 80 },
-    { id: 'k4-c7', kind: 'coin', x: 20.0, z: 8.0, valueCoins: 16, valueScore: 65 },
-    { id: 'k4-c8', kind: 'coin', x: 20.0, z: -10.0, valueCoins: 16, valueScore: 65 },
-    { id: 'k4-c9', kind: 'coin', x: 24.5, z: -25.0, valueCoins: 18, valueScore: 80 },
-    { id: 'k4-c10', kind: 'coin', x: 14.5, z: 17.0, valueCoins: 18, valueScore: 80 },
-    { id: 'k4-g1', kind: 'crystal', x: -26.0, z: -22.0, valueCoins: 30, valueScore: 130 },
-    { id: 'k4-g2', kind: 'crystal', x: -26.0, z: 26.0, valueCoins: 30, valueScore: 130 },
-    { id: 'k4-g3', kind: 'crystal', x: 28.0, z: -18.0, valueCoins: 32, valueScore: 140 },
-    { id: 'k4-s1', kind: 'scroll', x: -14.0, z: -4.0, valueCoins: 30, valueScore: 160 },
-    { id: 'k4-s2', kind: 'scroll', x: 22.0, z: 14.5, valueCoins: 30, valueScore: 160 },
-    { id: 'k4-s3', kind: 'scroll', x: 29.0, z: -22.5, valueCoins: 32, valueScore: 180 },
+    { id: 'k4-c1', kind: 'coin', x: -100, z: rz(-100), valueCoins: 16, valueScore: 65 },
+    { id: 'k4-c2', kind: 'coin', x: -66, z: rz(-66), valueCoins: 16, valueScore: 65 },
+    { id: 'k4-c3', kind: 'coin', x: -48, z: rz(-48), valueCoins: 16, valueScore: 65 },
+    { id: 'k4-c4', kind: 'coin', x: pg.x, z: Number(((rz(pg.x) + pg.z) * 0.5).toFixed(2)), valueCoins: 16, valueScore: 65 },
+    { id: 'k4-c5', kind: 'coin', x: -12, z: rz(-12), valueCoins: 16, valueScore: 65 },
+    { id: 'k4-c6', kind: 'coin', x: 4, z: rz(4), valueCoins: 18, valueScore: 80 },
+    { id: 'k4-c7', kind: 'coin', x: 21, z: rz(21), valueCoins: 18, valueScore: 80 },
+    { id: 'k4-c8', kind: 'coin', x: 51, z: rz(51), valueCoins: 16, valueScore: 65 },
+    { id: 'k4-c9', kind: 'coin', x: 72, z: rz(72), valueCoins: 18, valueScore: 80 },
+    { id: 'k4-c10', kind: 'coin', x: 109, z: rz(109), valueCoins: 18, valueScore: 80 },
+    { id: 'k4-g1', kind: 'crystal', x: -82, z: rz(-82, 4.0), valueCoins: 30, valueScore: 130 },
+    { id: 'k4-g2', kind: 'crystal', x: pg.x, z: pg.z - 0.5, valueCoins: 30, valueScore: 130 },
+    { id: 'k4-g3', kind: 'crystal', x: 82, z: rz(82, 4.0), valueCoins: 32, valueScore: 140 },
+    { id: 'k4-s1', kind: 'scroll', x: -96, z: rz(-96, 3.8), valueCoins: 30, valueScore: 160 },
+    { id: 'k4-s2', kind: 'scroll', x: 4, z: rz(4, 3.8), valueCoins: 30, valueScore: 160 },
+    { id: 'k4-s3', kind: 'scroll', x: 64, z: rz(64, 4.0), valueCoins: 32, valueScore: 180 },
   ];
 }
 
@@ -215,25 +205,25 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
     architectureTitle: 'Pondok Sekolah & Pohon Lolipop Bunga',
     creatureNames: 'Kupu-Kupu Pelangi & Kelinci Lucu',
     worldIntroStory: 'Petualangan pertamamu dimulai di Dunia Huruf dan Angka! Jelajahi taman sekolah warna-warni bersama Kak Raka, Bu Tari, dan Pak Budi.',
-    landmarkLabel: 'Taman Balok Huruf & Angka',
-    landmarkPos: { x: -5.5, z: 10.5, rotY: 0.3 },
+    landmarkLabel: 'Gerbang Desa Ceria · Negeri Pelangi',
+    landmarkPos: { x: -112, z: -4.2, rotY: 0 },
     npcs: [
       {
         id: 'k1-raka',
         name: 'Kak Raka',
         role: 'Pemandu Huruf & Angka',
-        x: -10.5,
-        z: 6.2,
-        facingY: 0.35,
-        greeting: 'Halo petualang Kelas 1! Di Dunia Huruf dan Angka, kita belajar membaca dan berhitung sambil menjelajah.',
-        story: 'Kumpulkan 3 Gulungan Pustaka di pulau ini lalu klik "Selesaikan Tantangan Bab" untuk membuka Bab berikutnya!',
+        x: -108.5,
+        z: 3.8,
+        facingY: -1.1,
+        greeting: 'Halo petualang! Ayo mulai dari Desa Ceria di jalan utama!',
+        story: 'Ikuti jalan lurus ke timur untuk membuka 7 kawasan sampai Kerajaan Ilmu!',
         trivia: {
           question: 'Huruf vokal dalam kata "BUKU" adalah...',
           options: ['B dan K', 'U dan U', 'B dan U'],
           correctIndex: 1,
           rewardCoins: 20,
           rewardScore: 120,
-          explanation: 'Huruf vokal terdiri atas a, i, u, e, o. Pada kata BUKU, huruf vokalnya adalah U.',
+          explanation: 'Huruf vokal: a, i, u, e, o. Di kata BUKU vokalnya U.',
         },
         colors: { skin: 0xe6b48a, hair: 0x1e293b, shirt: 0xf8fafc, vest: 0x0284c7, pants: 0x334155, scarf: 0xf59e0b, hat: 0x92400e },
       },
@@ -241,13 +231,13 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k1-tari',
         name: 'Bu Tari',
         role: 'Guru Berhitung Ceria',
-        x: 18.2,
-        z: -1.6,
-        facingY: -1.4,
-        greeting: 'Wah, kamu hebat sudah menyeberangi jembatan! Ayo berlatih penjumlahan dan pengurangan bersama.',
-        story: 'Lihat sekeliling bukit, koin ilmu membantu kamu membeli topi atau sayap keren di Inventaris.',
+        x: 28.5,
+        z: 3.4,
+        facingY: -1.3,
+        greeting: 'Hebat sudah menyeberangi jembatan! Ayo berhitung bersama.',
+        story: 'Sebelah timur ada Pantai dan Laut, Pasar Sahabat, lalu Kerajaan Ilmu!',
         trivia: {
-          question: 'Rani punya 6 apel, lalu diberi ayah 4 apel lagi. Berapa jumlah apel Rani?',
+          question: 'Rani punya 6 apel, diberi ayah 4 apel lagi. Jumlah apel Rani...',
           options: ['9 apel', '10 apel', '11 apel'],
           correctIndex: 1,
           rewardCoins: 20,
@@ -259,12 +249,12 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
       {
         id: 'k1-budi',
         name: 'Pak Budi',
-        role: 'Penjaga Bukit Pelangi',
-        x: 28.5,
-        z: -21.0,
-        facingY: -0.6,
-        greeting: 'Selamat sudah mendaki Bukit Pelangi! Semangat belajar Pancasila dan budi pekerti sejak kecil ya.',
-        story: 'Jawab pertanyaan singkat dariku sebelum melanjutkan tantangan Bab!',
+        role: 'Penjaga Gerbang Ilmu',
+        x: 108.0,
+        z: 4.0,
+        facingY: -1.4,
+        greeting: 'Selamat tiba di Kerajaan Ilmu! Ayo selesaikan tantangan akhirmu!',
+        story: 'Jawab pertanyaan singkat dariku sebelum masuk ke Istana Kerajaan Ilmu!',
         trivia: {
           question: 'Dalam bahasa Inggris, angka "Tujuh" disebut...',
           options: ['Six', 'Seven', 'Eight'],
@@ -276,7 +266,22 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         colors: { skin: 0xd9a074, hair: 0x334155, shirt: 0xe0f2fe, vest: 0x059669, pants: 0x1e293b, scarf: 0xdc2626, hat: 0xd97706 },
       },
     ],
-    collectibles: createWorldCollectibles('k1', 0),
+    collectibles: [
+      { id: 'k1-c1', kind: 'coin', x: -102, z: 0.0, valueCoins: 10, valueScore: 50 },
+      { id: 'k1-c2', kind: 'coin', x: -88, z: 0.0, valueCoins: 10, valueScore: 50 },
+      { id: 'k1-c3', kind: 'coin', x: -64, z: 0.0, valueCoins: 10, valueScore: 50 },
+      { id: 'k1-c4', kind: 'coin', x: -24, z: 0.0, valueCoins: 10, valueScore: 50 },
+      { id: 'k1-c5', kind: 'coin', x: -18, z: 15.0, valueCoins: 10, valueScore: 50 },
+      { id: 'k1-c6', kind: 'coin', x: 21, z: 0.0, valueCoins: 15, valueScore: 75 },
+      { id: 'k1-c7', kind: 'coin', x: 60, z: 0.0, valueCoins: 10, valueScore: 50 },
+      { id: 'k1-c8', kind: 'coin', x: 96, z: 0.0, valueCoins: 10, valueScore: 50 },
+      { id: 'k1-g1', kind: 'crystal', x: -76, z: 12.0, valueCoins: 20, valueScore: 100 },
+      { id: 'k1-g2', kind: 'crystal', x: -18, z: 28.0, valueCoins: 20, valueScore: 100 },
+      { id: 'k1-g3', kind: 'crystal', x: 43, z: 33.0, valueCoins: 20, valueScore: 100 },
+      { id: 'k1-s1', kind: 'scroll', x: -40, z: 8.5, valueCoins: 25, valueScore: 150 },
+      { id: 'k1-s2', kind: 'scroll', x: 0, z: 10.5, valueCoins: 25, valueScore: 150 },
+      { id: 'k1-s3', kind: 'scroll', x: 78, z: 9.0, valueCoins: 25, valueScore: 150 },
+    ],
   },
   2: {
     grade: 2,
@@ -305,17 +310,17 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
     creatureNames: 'Ayam Kampung & Sapi Desa',
     worldIntroStory: 'Selamat naik ke Kelas 2! Kamu tiba di Petualangan Desa Ceria yang hangat dengan lumbung padi, kebun buah, dan warga ramah.',
     landmarkLabel: 'Alun-Alun & Pasar Desa Ceria',
-    landmarkPos: { x: 0, z: -32.2, rotY: 0 },
+    landmarkPos: { x: -114, z: getRoadCenterZ(-114, 2) - 4.2, rotY: getRoadTangentYaw(-114, 2) },
     npcs: [
       {
         id: 'k2-danu',
         name: 'Pak Lurah Danu',
         role: 'Pemimpin Desa Ceria',
-        x: -6.5,
-        z: 11.2,
-        facingY: 0.4,
+        x: -108.5,
+        z: getRoadCenterZ(-108.5, 2) + 3.8,
+        facingY: -1.1,
         greeting: 'Selamat datang di Desa Ceria! Warga desa sedang bersiap mengadakan kerja bakti membersihkan balai desa.',
-        story: 'Jelajahi 8 lokasi belajar di Desa Ceria: tanam sayur di kebun, berdagang di pasar, beri makan ternak, dan selesaikan kuis Bab!',
+        story: 'Jelajahi 8 lokasi belajar di sepanjang jalan utama Desa Ceria: kebun sayur, pasar desa, peternakan, hingga Taman Geometri!',
         trivia: {
           question: 'Membersihkan kelas bersama teman-teman mencerminkan sikap...',
           options: ['Gotong royong', 'Egois', 'Malas'],
@@ -330,9 +335,9 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k2-dewi',
         name: 'Ibu Dewi',
         role: 'Pedagang Pasar & Pengrajin Desa',
-        x: 7.6,
-        z: 11.4,
-        facingY: -0.6,
+        x: -44.5,
+        z: getRoadCenterZ(-44.5, 2) + 3.8,
+        facingY: -1.3,
         greeting: 'Di dekat sini ada Pasar Penjumlahan dan Kebun Nilai Tempat. Kamu bisa menjual hasil panen atau membeli pakan ternak!',
         story: 'Kalau kamu memotong kue menjadi 2 bagian sama besar, setiap potong bernilai setengah (1/2).',
         trivia: {
@@ -349,9 +354,9 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k2-bagus',
         name: 'Mas Bagus',
         role: 'Penjaga Bengkel & Taman Geometri',
-        x: -3.2,
-        z: -25.8,
-        facingY: 0.25,
+        x: 96.5,
+        z: getRoadCenterZ(96.5, 2) + 3.8,
+        facingY: -1.4,
         greeting: 'Udara di utara sungai segar sekali! Jangan lupa beri makan sapi, kambing, dan ayam di peternakan, serta ukur kayu di bengkel.',
         story: 'Periksa bangun datar & bangun ruang di Taman Geometri lalu tuntaskan Tantangan Bab aktifmu!',
         trivia: {
@@ -394,17 +399,17 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
     creatureNames: 'Burung Kakaktua Hutan & Katak Hijau',
     worldIntroStory: 'Selamat datang di Kelas 3! Memasuki Hutan Misteri yang rimbun zamrud—saatnya mempelajari IPAS dan rahasia alam bersama Penjaga Rimba!',
     landmarkLabel: 'Candi Rimba & Pilar Kristal',
-    landmarkPos: { x: -14.5, z: -6.5, rotY: 0.5 },
+    landmarkPos: { x: -114, z: getRoadCenterZ(-114, 3) - 4.2, rotY: getRoadTangentYaw(-114, 3) },
     npcs: [
       {
         id: 'k3-rimba',
         name: 'Rimba Penjaga',
         role: 'Pengamat Ekosistem Hutan',
-        x: -13.5,
-        z: 11.5,
-        facingY: 0.35,
+        x: -108.5,
+        z: getRoadCenterZ(-108.5, 3) + 3.8,
+        facingY: -1.1,
         greeting: 'Selamat datang di Kelas 3! Mulai kelas ini kita belajar IPAS untuk memahami alam dan kehidupan sosial.',
-        story: 'Jelajahi Hutan Misteri, amati pepohonan, temukan petunjuk tersembunyi, dan taklukkan Kuil Pengetahuan!',
+        story: 'Ikuti jalan utama ke timur melintasi Hutan Misteri sampai Kuil Pengetahuan!',
         trivia: {
           question: 'Bagian tumbuhan yang berfungsi menyerap air dan mineral dari tanah adalah...',
           options: ['Daun', 'Akar', 'Bunga'],
@@ -419,11 +424,11 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k3-ratna',
         name: 'Bu Ratna',
         role: 'Peneliti Siklus Hidup & Lab Alam',
-        x: 14.8,
-        z: 10.5,
-        facingY: -1.4,
+        x: 37.5,
+        z: getRoadCenterZ(37.5, 3) + 3.8,
+        facingY: -1.3,
         greeting: 'Sungai di hutan ini menjadi rumah bagi capung dan katak yang mengalami metamorfosis.',
-        story: 'Periksa sampel di Laboratorium Alam dan Air Terjun di sebelah timur hutan!',
+        story: 'Periksa sampel di Air Terjun dan Laboratorium Alam di sepanjang jalan timur!',
         trivia: {
           question: 'Urutan metamorfosis sempurna pada kupu-kupu yang benar adalah...',
           options: ['Telur - Ulat - Kepompong - Kupu-kupu', 'Telur - Kepompong - Ulat - Kupu-kupu', 'Ulat - Telur - Kupu-kupu'],
@@ -438,9 +443,9 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k3-wira',
         name: 'Kakek Wira',
         role: 'Tetua Kuil Pengetahuan',
-        x: 18.8,
-        z: 21.5,
-        facingY: -0.6,
+        x: 110.5,
+        z: getRoadCenterZ(110.5, 3) + 3.8,
+        facingY: -1.4,
         greeting: 'Kamu tangguh menjelajahi rimba hingga ke Kuil Pengetahuan! Jaga kelestarian hutan sebagai warisan kita.',
         story: 'Selesaikan ke-8 wilayah Hutan Misteri untuk membuka Ujian Akhir Kelas 3 di Kuil Pengetahuan!',
         trivia: {
@@ -483,17 +488,17 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
     creatureNames: 'Burung Camar Laut & Kepiting Pesisir',
     worldIntroStory: 'Selamat naik ke Kelas 4! Pecahkan teka-teki Labirin Angka, bentangkan Jembatan Mekanik, dan buka Pintu Rahasia menuju Istana Pengetahuan!',
     landmarkLabel: 'Mercusuar Pulau Utama',
-    landmarkPos: { x: -19.0, z: 13.5, rotY: 0.25 },
+    landmarkPos: { x: -114, z: getRoadCenterZ(-114, 4) - 4.2, rotY: getRoadTangentYaw(-114, 4) },
     npcs: [
       {
         id: 'k4-bintang',
         name: 'Kapten Bintang',
         role: 'Penjaga Pulau Utama',
-        x: -12.5,
-        z: 6.5,
-        facingY: 0.35,
-        greeting: 'Ahoy petualang Kelas 4! Kepulauan ini terbelah laut — kamu harus menaklukkan Labirin Angka dan membentangkan Jembatan Mekanik!',
-        story: 'Kumpulkan petunjuk, bawa kristal ke pedestalnya, dan buka Pintu Rahasia dengan kecerdasanmu!',
+        x: -108.5,
+        z: getRoadCenterZ(-108.5, 4) + 3.8,
+        facingY: -1.1,
+        greeting: 'Ahoy petualang Kelas 4! Kepulauan ini terbelah laut — ikuti jalan utama ke timur melewati Labirin Angka hingga Istana Pengetahuan!',
+        story: 'Kumpulkan petunjuk, aktifkan Jembatan Mekanik, dan buka Pintu Rahasia dengan kecerdasanmu!',
         trivia: {
           question: 'Gaya yang menyebabkan buah mangga jatuh ke permukaan tanah adalah...',
           options: ['Gaya magnet', 'Gaya gravitasi', 'Gaya pegas'],
@@ -508,11 +513,11 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k4-nadia',
         name: 'Nadia Pemeta',
         role: 'Ahli Mekanik & Pola',
-        x: -9.5,
-        z: -2.5,
-        facingY: 0.8,
-        greeting: 'Di sebelah timur terdapat Jembatan Mekanik! Pecahkan perhitungan torsi pada tuasnya agar jembatan membentang.',
-        story: 'Setelah menyeberang, kamu akan menemukan Gua Kristal, Menara Logika, dan Kuil Teka-Teki.',
+        x: 5.5,
+        z: getRoadCenterZ(5.5, 4) + 3.8,
+        facingY: -1.1,
+        greeting: 'Di depanmu terdapat Jembatan Mekanik! Pecahkan perhitungan torsi pada tuasnya agar jembatan membentang.',
+        story: 'Setelah menyeberang, kamu akan menemukan Hutan Pola, Gua Kristal, Menara Logika, dan Kuil Teka-Teki.',
         trivia: {
           question: 'Rumah adat Tongkonan berasal dari provinsi...',
           options: ['Sumatera Barat', 'Sulawesi Selatan', 'Bali'],
@@ -527,9 +532,9 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k4-surya',
         name: 'Pak Surya',
         role: 'Penjaga Pulau Timur & Istana',
-        x: 20.5,
-        z: 6.0,
-        facingY: -0.6,
+        x: 112.5,
+        z: getRoadCenterZ(112.5, 4) + 3.8,
+        facingY: -1.4,
         greeting: 'Hebat kamu berhasil menyeberangi Jembatan Mekanik ke kepulauan timur!',
         story: 'Buka Pintu Rahasia Menara Logika dan Kuil Teka-Teki, lalu taklukkan Istana Pengetahuan!',
         trivia: {
@@ -572,17 +577,17 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
     creatureNames: 'Drone Riset Otonom & Robot Rover Mini',
     worldIntroStory: 'Selamat naik ke Kelas 5! Di Laboratorium Ilmuwan Muda, Prof. Ardi dan tim sains menantangmu menaklukkan misteri organ tubuh dan listrik!',
     landmarkLabel: 'Kincir Angin & Observatorium Sains',
-    landmarkPos: { x: -5.5, z: 11.0, rotY: 0.25 },
+    landmarkPos: { x: -114, z: getRoadCenterZ(-114, 5) - 4.2, rotY: getRoadTangentYaw(-114, 5) },
     npcs: [
       {
         id: 'k5-ardi',
         name: 'Prof. Ardi',
         role: 'Kepala Laboratorium Sains',
-        x: -10.5,
-        z: 6.2,
-        facingY: 0.35,
-        greeting: 'Selamat datang di Laboratorium Ilmuwan Muda Kelas 5! Lihat kincir angin raksasa yang menghasilkan energi bersih.',
-        story: 'Temukan 3 Gulungan Data Eksperimen di pulau ini lalu selesaikan Tantangan Bab bersama tim ilmuwan!',
+        x: -108.5,
+        z: getRoadCenterZ(-108.5, 5) + 3.8,
+        facingY: -1.1,
+        greeting: 'Selamat datang di Laboratorium Ilmuwan Muda Kelas 5! Susuri jalan utama ke timur untuk menguji 8 pos eksperimen sains.',
+        story: 'Temukan 3 Gulungan Data Eksperimen di sepanjang jalan utama lalu selesaikan Tantangan Bab bersama tim ilmuwan!',
         trivia: {
           question: 'Alat pernapasan utama pada manusia tempat pertukaran oksigen dan karbon dioksida adalah...',
           options: ['Lambung', 'Paru-paru (Alveolus)', 'Ginjal'],
@@ -597,9 +602,9 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k5-vina',
         name: 'Kak Vina',
         role: 'Analis Matematika & Volume',
-        x: 18.2,
-        z: -1.6,
-        facingY: -1.4,
+        x: 37.5,
+        z: getRoadCenterZ(37.5, 5) + 3.8,
+        facingY: -1.3,
         greeting: 'Untuk membangun tangki air laboratorium berbentuk kubus, kita harus menghitung volumenya dengan tepat.',
         story: 'Ingat rumus volume kubus: sisi × sisi × sisi!',
         trivia: {
@@ -616,9 +621,9 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k5-dimas',
         name: 'Teknisi Dimas',
         role: 'Ahli Rantai Makanan & Sejarah',
-        x: 28.5,
-        z: -21.0,
-        facingY: -0.6,
+        x: 110.5,
+        z: getRoadCenterZ(110.5, 5) + 3.8,
+        facingY: -1.4,
         greeting: 'Dari bukit observatorium ini kita memantau keseimbangan ekosistem darat dan laut di seluruh Nusantara.',
         story: 'Selesaikan semua gulungan dan tantang dirimu di kuis Bab!',
         trivia: {
@@ -632,7 +637,7 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         colors: { skin: 0xd9a074, hair: 0x0f172a, shirt: 0xf8fafc, vest: 0x0284c7, pants: 0x1e293b, scarf: 0x10b981, hat: 0x4f46e5 },
       },
     ],
-    collectibles: createWorldCollectibles('k5', 8),
+    collectibles: createWorldCollectibles('k5', 5, 8),
   },
   6: {
     grade: 6,
@@ -661,17 +666,17 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
     creatureNames: 'Burung Garuda Emas & Kunang-Kunang Ilmu',
     worldIntroStory: 'Puncak petualangan Kelas 6! Gerbang Kerajaan Penjaga Ilmu terbuka menyambutmu sebagai Pahlawan Cendekia Nusantara.',
     landmarkLabel: 'Gapura Kerajaan & Pendopo Agung',
-    landmarkPos: { x: -5.5, z: 11.0, rotY: 0.2 },
+    landmarkPos: { x: -114, z: getRoadCenterZ(-114, 6) - 4.2, rotY: getRoadTangentYaw(-114, 6) },
     npcs: [
       {
         id: 'k6-patih',
         name: 'Patih Agung',
         role: 'Panglima Penjaga Ilmu',
-        x: -10.5,
-        z: 6.2,
-        facingY: 0.35,
-        greeting: 'Selamat datang di Kerajaan Penjaga Ilmu, wahai cendekia Kelas 6! Gapura emas berdiri kokoh menyambut para penakluk ilmu.',
-        story: 'Kumpulkan 3 Gulungan Kerajaan dan buktikan penguasaanmu di seluruh mata pelajaran tingkat akhir SD!',
+        x: -108.5,
+        z: getRoadCenterZ(-108.5, 6) + 3.8,
+        facingY: -1.1,
+        greeting: 'Selamat datang di Kerajaan Penjaga Ilmu, wahai cendekia Kelas 6! Susuri jalan agung ke timur menuju Singgasana Ujian Akhir.',
+        story: 'Kumpulkan 3 Gulungan Kerajaan di sepanjang jalan utama dan buktikan penguasaanmu di seluruh mata pelajaran tingkat akhir SD!',
         trivia: {
           question: 'Planet terbesar dalam sistem tata surya kita adalah...',
           options: ['Saturnus', 'Jupiter', 'Neptunus'],
@@ -686,11 +691,11 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k6-ratu',
         name: 'Ratu Cendekia',
         role: 'Pemimpin Pustaka Kerajaan',
-        x: 18.2,
-        z: -1.6,
-        facingY: -1.4,
+        x: 37.5,
+        z: getRoadCenterZ(37.5, 6) + 3.8,
+        facingY: -1.3,
         greeting: 'Kerajaan ini dibangun di atas kejujuran, kerja keras, dan rasa ingin tahu sepanjang hayat.',
-        story: 'Uji ketajaman logika matematikamu sebelum mendaki ke Bukit Istana!',
+        story: 'Uji ketajaman logika matematikamu sepanjang jalan menuju Bukit Singgasana!',
         trivia: {
           question: 'Sebuah lingkaran memiliki jari-jari r = 7 cm (π = 22/7). Berapa luasnya?',
           options: ['44 cm²', '154 cm²', '308 cm²'],
@@ -705,9 +710,9 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         id: 'k6-empu',
         name: 'Empu Aksara',
         role: 'Mahaguru Nusantara',
-        x: 28.5,
-        z: -21.0,
-        facingY: -0.6,
+        x: 110.5,
+        z: getRoadCenterZ(110.5, 6) + 3.8,
+        facingY: -1.4,
         greeting: 'Dari puncak tertinggi Kerajaan Penjaga Ilmu, kamu siap menjadi lulusan SD yang berakhlak mulia dan cinta tanah air.',
         story: 'Tuntaskan seluruh Bab Kelas 6 untuk meraih gelar Legenda Nusantara!',
         trivia: {
@@ -721,7 +726,7 @@ export const WORLD_THEMES: Record<GradeNumber, WorldTheme3D> = {
         colors: { skin: 0xe6b48a, hair: 0xe2e8f0, shirt: 0xfef3c7, vest: 0x0f766e, pants: 0x1e293b, scarf: 0xf59e0b },
       },
     ],
-    collectibles: createWorldCollectibles('k6', 10),
+    collectibles: createWorldCollectibles('k6', 6, 10),
   },
 };
 
@@ -969,6 +974,118 @@ export const CURRICULUM_BABS: BabDefinition[] = [
       },
     ],
   },
+  {
+    id: 'k1-b5',
+    grade: 1,
+    babOrder: 5,
+    title: 'Bab 5: Mengenal Alam, Panca Indera & Waktu',
+    subtitle: 'Panca indera, mengenal siang-malam & jam, serta bercerita runtut.',
+    subjectsCovered: ['ipas', 'matematika', 'bahasa-indonesia'],
+    mentorNpcId: 'k1-tari',
+    questTitle: 'Tamasya Kebun Panca Indera',
+    questInstruction: 'Temui Bu Tari, amati alam di sekitar jalan Negeri Pelangi, dan selesaikan kuis Bab 5!',
+    requiredScrolls: 3,
+    rewardCoins: 70,
+    rewardXp: 135,
+    rewardScore: 390,
+    rewardItemName: 'Kaca Pembesar Alam Cilik',
+    materiCards: [
+      {
+        subjectId: 'ipas',
+        title: 'Lima Panca Indera Kita',
+        summary: 'Mata untuk melihat, telinga untuk mendengar, hidung untuk mencium bau, lidah untuk mengecap rasa, dan kulit untuk meraba.',
+        keyPoints: ['Jaga kesehatan mata dengan membaca di tempat terang', 'Bersihkan telinga secara lembut dan aman', 'Cuci tangan sebelum makan'],
+      },
+      {
+        subjectId: 'matematika',
+        title: 'Mengenal Waktu Siang, Malam & Jam',
+        summary: 'Matahari terbit di pagi hari dan terbenam di sore hari. Jarum pendek jam menunjuk angka jam tepat.',
+        keyPoints: ['Pukul 07.00 pagi waktu berangkat sekolah', '1 hari terdiri dari pagi, siang, sore, malam', 'Bandingkan kegiatan yang sebentar dan lama'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k1b5-q1',
+        subjectId: 'ipas',
+        prompt: 'Bagian tubuh yang digunakan untuk mendengarkan suara musik adalah...',
+        options: ['Hidung', 'Telinga', 'Lidah'],
+        correctIndex: 1,
+        penjelasan: 'Telinga merupakan indera pendengaran untuk mendengar bunyi dan suara.',
+      },
+      {
+        id: 'k1b5-q2',
+        subjectId: 'matematika',
+        prompt: 'Jarum pendek jam menunjuk angka 8 dan jarum panjang menunjuk angka 12. Pukul berapakah itu?',
+        options: ['Pukul 08.00', 'Pukul 12.00', 'Pukul 08.30'],
+        correctIndex: 0,
+        penjelasan: 'Jika jarum pendek di angka 8 dan jarum panjang tepat di angka 12, waktu menunjukkan pukul 08.00.',
+      },
+      {
+        id: 'k1b5-q3',
+        subjectId: 'bahasa-indonesia',
+        prompt: 'Kegiatan yang biasa dilakukan siswa pada pagi hari sebelum belajar adalah...',
+        options: ['Sarapan dan berpamitan kepada orang tua', 'Tidur malam', 'Menyalakan lampu tidur'],
+        correctIndex: 0,
+        penjelasan: 'Di pagi hari anak bersiap sarapan bergizi dan berpamitan sebelum sekolah.',
+      },
+    ],
+  },
+  {
+    id: 'k1-b6',
+    grade: 1,
+    babOrder: 6,
+    title: 'Bab 6: Budaya Lokal, Kebugaran & Wisuda Kelas 1',
+    subtitle: 'Sapaan sopan daerah, gerak keseimbangan, dan kosakata benda sekolah.',
+    subjectsCovered: ['muatan-lokal', 'pjok', 'bahasa-inggris'],
+    mentorNpcId: 'k1-budi',
+    questTitle: 'Perayaan Wisuda Negeri Pelangi',
+    questInstruction: 'Temui Pak Budi di Gerbang Kerajaan Ilmu untuk menuntaskan Bab 6 dan bersiap naik Kelas 2!',
+    requiredScrolls: 3,
+    rewardCoins: 80,
+    rewardXp: 150,
+    rewardScore: 440,
+    rewardItemName: 'Mahkota Bintang Kelas 1',
+    materiCards: [
+      {
+        subjectId: 'muatan-lokal',
+        title: 'Sapaan Sopan & Budaya Nusantara',
+        summary: 'Setiap daerah di Indonesia memiliki salam ramah, lagu anak daerah, serta makanan tradisional yang lezat.',
+        keyPoints: ['Ucapkan permisi saat lewat di depan orang tua', 'Hormati teman dari suku berbeda', 'Kenali pakaian adat daerahmu'],
+      },
+      {
+        subjectId: 'pjok',
+        title: 'Keseimbangan & Sikap Tubuh Tegak',
+        summary: 'Berdiri satu kaki seperti bangau dan berjalan di garis lurus melatih keseimbangan serta kekuatan otot kaki.',
+        keyPoints: ['Rentangkan tangan agar tubuh seimbang', 'Duduk tegak saat membaca agar tulang sehat', 'Minum air putih setelah berolahraga'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k1b6-q1',
+        subjectId: 'muatan-lokal',
+        prompt: 'Saat berjalan melewati orang yang lebih tua yang sedang duduk, kita sebaiknya...',
+        options: ['Berlari sambil berteriak', 'Membungkuk sopan dan mengucapkan permisi', 'Diam saja sambil mendorong'],
+        correctIndex: 1,
+        penjelasan: 'Mengucapkan permisi dan sedikit membungkuk menunjukkan tata krama sopan santun Nusantara.',
+      },
+      {
+        id: 'k1b6-q2',
+        subjectId: 'pjok',
+        prompt: 'Sikap menirukan burung bangau dengan berdiri menggunakan satu kaki melatih...',
+        options: ['Keseimbangan tubuh', 'Mengantuk', 'Membaca cepat'],
+        correctIndex: 0,
+        penjelasan: 'Berdiri satu kaki adalah latihan gerak non-lokomotor untuk menjaga keseimbangan.',
+      },
+      {
+        id: 'k1b6-q3',
+        subjectId: 'bahasa-inggris',
+        prompt: 'Bahasa Inggris dari "Tas sekolah" adalah...',
+        options: ['School bag', 'Blackboard', 'Chair'],
+        correctIndex: 0,
+        penjelasan: '"School bag" artinya tas sekolah, sedangkan "Chair" berarti kursi.',
+      },
+    ],
+  },
 
   // ==================== KELAS 2 ====================
   {
@@ -1210,6 +1327,118 @@ export const CURRICULUM_BABS: BabDefinition[] = [
         options: ['Kedua (Kemanusiaan yang Adil dan Beradab)', 'Ketiga saja', 'Tidak ada'],
         correctIndex: 0,
         penjelasan: 'Peduli dan menolong sesama manusia yang tertimpa musibah adalah wujud sila ke-2.',
+      },
+    ],
+  },
+  {
+    id: 'k2-b5',
+    grade: 2,
+    babOrder: 5,
+    title: 'Bab 5: Tumbuhan, Hewan & Karya Seni Desa',
+    subtitle: 'Merawat tumbuhan dan hewan desa, seni mozaik alam, serta kalimat ajakan.',
+    subjectsCovered: ['seni-budaya', 'bahasa-indonesia', 'muatan-lokal'],
+    mentorNpcId: 'k2-dewi',
+    questTitle: 'Pameran Karya Alam Desa Ceria',
+    questInstruction: 'Temui Ibu Dewi di Sanggar Desa dan tuntaskan tantangan kreasi & bahasa Bab 5!',
+    requiredScrolls: 3,
+    rewardCoins: 75,
+    rewardXp: 150,
+    rewardScore: 410,
+    rewardItemName: 'Karya Mozaik Daun Desa',
+    materiCards: [
+      {
+        subjectId: 'seni-budaya',
+        title: 'Kolase & Mozaik dari Bahan Alam',
+        summary: 'Daun kering, biji jagung, dan kacang hijau dapat ditempel menjadi gambar kolase burung atau bunga yang indah.',
+        keyPoints: ['Gunakan bahan alam yang sudah kering dan bersih', 'Tempel rapi mengikuti pola gambar', 'Jaga kebersihan meja setelah berkarya'],
+      },
+      {
+        subjectId: 'bahasa-indonesia',
+        title: 'Kalimat Ajakan & Perintah Sopan',
+        summary: 'Kalimat ajakan sering memakai kata "Ayo" atau "Mari", sedangkan perintah sopan memakai kata "Tolong" dan akhiran "-lah".',
+        keyPoints: ['Contoh ajakan: "Mari kita jaga kebersihan taman!"', 'Contoh sopan: "Tolong rapikan bukumu, ya."', 'Selalu ucapkan terima kasih setelah dibantu'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k2b5-q1',
+        subjectId: 'bahasa-indonesia',
+        prompt: 'Manakah yang merupakan kalimat ajakan yang santun?',
+        options: ['Ayo kita tanam bunga di halaman sekolah!', 'Jangan pernah menyiram tanaman!', 'Siapa yang membuang sampah?'],
+        correctIndex: 0,
+        penjelasan: 'Kata "Ayo" mengajak teman melakukan kegiatan baik bersama-sama.',
+      },
+      {
+        id: 'k2b5-q2',
+        subjectId: 'seni-budaya',
+        prompt: 'Karya seni menempelkan biji-bijian atau potongan daun kering pada pola gambar disebut...',
+        options: ['Kolase / Mozaik', 'Mengukir batu', 'Memahat besi'],
+        correctIndex: 0,
+        penjelasan: 'Kolase dibuat dengan menempelkan berbagai bahan alam atau kertas pada bidang gambar.',
+      },
+      {
+        id: 'k2b5-q3',
+        subjectId: 'muatan-lokal',
+        prompt: 'Manfaat merawat tanaman di kebun desa secara rutin adalah...',
+        options: ['Udara menjadi sejuk dan tanaman tumbuh subur', 'Halaman menjadi kotor', 'Air sumur cepat habis'],
+        correctIndex: 0,
+        penjelasan: 'Tanaman hijau menghasilkan oksigen segar dan memperindah lingkungan desa.',
+      },
+    ],
+  },
+  {
+    id: 'k2-b6',
+    grade: 2,
+    babOrder: 6,
+    title: 'Bab 6: Nilai Uang, Bangun Ruang & Pesta Panen Desa',
+    subtitle: 'Menghitung nilai pecahan uang, bangun ruang sederhana, dan permainan beregu.',
+    subjectsCovered: ['matematika', 'pjok', 'bahasa-inggris'],
+    mentorNpcId: 'k2-bagus',
+    questTitle: 'Pesta Panen Akhir Desa Ceria',
+    questInstruction: 'Temui Mas Bagus di Taman Geometri untuk menuntaskan Bab 6 dan bersiap naik Kelas 3!',
+    requiredScrolls: 3,
+    rewardCoins: 85,
+    rewardXp: 165,
+    rewardScore: 450,
+    rewardItemName: 'Lencana Kehormatan Desa Ceria',
+    materiCards: [
+      {
+        subjectId: 'matematika',
+        title: 'Mengenal Nilai Uang & Kesetaraan',
+        summary: 'Dua lembar uang Rp1.000 setara dengan satu lembar uang Rp2.000. Lima koin Rp1.000 bernilai Rp5.000.',
+        keyPoints: ['2 × Rp1.000 = Rp2.000', 'Rp5.000 dapat ditukar 5 lembar Rp1.000', 'Hitung kembalian dengan pengurangan'],
+      },
+      {
+        subjectId: 'pjok',
+        title: 'Kerja Sama dalam Permainan Beregu',
+        summary: 'Dalam lomba estafet atau sepak bola mini, setiap pemain harus kompak, sportif, dan mematuhi aturan wasit.',
+        keyPoints: ['Tidak marah saat kalah bertanding', 'Berbagi operan bola dengan teman satu tim', 'Lakukan pendinginan setelah bermain'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k2b6-q1',
+        subjectId: 'matematika',
+        prompt: 'Sari membeli pensil Rp2.000 dengan uang Rp5.000. Uang kembalian yang diterima Sari adalah...',
+        options: ['Rp2.000', 'Rp3.000', 'Rp7.000'],
+        correctIndex: 1,
+        penjelasan: 'Kembalian = Rp5.000 - Rp2.000 = Rp3.000.',
+      },
+      {
+        id: 'k2b6-q2',
+        subjectId: 'pjok',
+        prompt: 'Sikap sportif saat bermain lomba lari estafet bersama teman adalah...',
+        options: ['Mengakui kemenangan lawan dengan senyum dan berjabat tangan', 'Mendorong teman agar terjatuh', 'Marah dan membuang tongkat estafet'],
+        correctIndex: 0,
+        penjelasan: 'Sportivitas berarti bermain jujur, menghargai lawan, dan menerima hasil dengan lapang dada.',
+      },
+      {
+        id: 'k2b6-q3',
+        subjectId: 'bahasa-inggris',
+        prompt: 'Dalam bahasa Inggris, "Ayam" dan "Sapi" di peternakan disebut...',
+        options: ['Chicken and Cow', 'Cat and Fish', 'Bird and Ant'],
+        correctIndex: 0,
+        penjelasan: '"Chicken" artinya ayam, dan "Cow" artinya sapi.',
       },
     ],
   },
@@ -1457,6 +1686,118 @@ export const CURRICULUM_BABS: BabDefinition[] = [
       },
     ],
   },
+  {
+    id: 'k3-b5',
+    grade: 3,
+    babOrder: 5,
+    title: 'Bab 5: Wujud Zat, Cuaca & Keliling Bangun Datar',
+    subtitle: 'Perubahan wujud benda, cuaca harian, dan menghitung keliling bangun.',
+    subjectsCovered: ['ipas', 'matematika', 'bahasa-indonesia'],
+    mentorNpcId: 'k3-ratna',
+    questTitle: 'Pengukuran Lab Alam & Cuaca Rimba',
+    questInstruction: 'Temui Bu Ratna di Lab Alam, catat wujud benda dan keliling taman rimba untuk menuntaskan Bab 5!',
+    requiredScrolls: 3,
+    rewardCoins: 80,
+    rewardXp: 165,
+    rewardScore: 440,
+    rewardItemName: 'Termometer Rimba Zamrud',
+    materiCards: [
+      {
+        subjectId: 'ipas',
+        title: 'Benda Padat, Cair, Gas & Perubahan Wujud',
+        summary: 'Es batu mencair saat dipanaskan (padat → cair). Air yang mendidih menguap menjadi uap air (cair → gas).',
+        keyPoints: ['Benda padat bentuknya tetap', 'Benda cair mengikuti bentuk wadahnya', 'Membeku: cair menjadi padat di suhu dingin'],
+      },
+      {
+        subjectId: 'matematika',
+        title: 'Keliling Persegi & Persegi Panjang',
+        summary: 'Keliling adalah jumlah panjang seluruh sisi luar bangun datar. Keliling persegi = 4 × sisi.',
+        keyPoints: ['Keliling persegi panjang = 2 × (p + l)', 'Satuan panjang dapat memakai cm atau m', 'Jumlahkan semua sisi satu per satu agar teliti'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k3b5-q1',
+        subjectId: 'ipas',
+        prompt: 'Perubahan wujud dari es batu menjadi air ketika diletakkan di bawah sinar matahari disebut...',
+        options: ['Membeku', 'Mencair', 'Menyublim'],
+        correctIndex: 1,
+        penjelasan: 'Es batu (padat) berubah menjadi air (cair) karena menerima panas, proses ini disebut mencair.',
+      },
+      {
+        id: 'k3b5-q2',
+        subjectId: 'matematika',
+        prompt: 'Sebuah kebun berbentuk persegi memiliki panjang sisi 9 meter. Keliling kebun tersebut adalah...',
+        options: ['18 meter', '36 meter', '81 meter'],
+        correctIndex: 1,
+        penjelasan: 'Keliling persegi = 4 × 9 meter = 36 meter.',
+      },
+      {
+        id: 'k3b5-q3',
+        subjectId: 'bahasa-indonesia',
+        prompt: 'Awan gelap berkumpul, angin bertiup kencang, dan petir terdengar. Keadaan cuaca tersebut menandakan akan turun...',
+        options: ['Hujan', 'Kemarau panjang', 'Pelangi malam'],
+        correctIndex: 0,
+        penjelasan: 'Mendung gelap disertai angin kencang merupakan ciri cuaca akan turun hujan.',
+      },
+    ],
+  },
+  {
+    id: 'k3-b6',
+    grade: 3,
+    babOrder: 6,
+    title: 'Bab 6: Hak Kewajiban, Karya Dekoratif & Kuil Pengetahuan',
+    subtitle: 'Keseimbangan hak-kewajiban, motif dekoratif, & tantangan puncak Kelas 3.',
+    subjectsCovered: ['pancasila', 'seni-budaya', 'bahasa-inggris'],
+    mentorNpcId: 'k3-wira',
+    questTitle: 'Ujian Puncak Kuil Pengetahuan Rimba',
+    questInstruction: 'Temui Kakek Wira di Kuil Pengetahuan untuk menyelesaikan Bab 6 dan membuka jalan menuju Kelas 4!',
+    requiredScrolls: 3,
+    rewardCoins: 90,
+    rewardXp: 185,
+    rewardScore: 490,
+    rewardItemName: 'Amulet Pengetahuan Rimba',
+    materiCards: [
+      {
+        subjectId: 'pancasila',
+        title: 'Hak dan Kewajiban Anak di Sekolah',
+        summary: 'Kewajiban dilaksanakan dengan tanggung jawab seperti belajar tekun dan menjaga kebersihan, agar hak belajar nyaman terpenuhi.',
+        keyPoints: ['Hak: mendapat ilmu & lingkungan bersih', 'Kewajiban: datang tepat waktu & piket kelas', 'Seimbangkan hak dan kewajiban'],
+      },
+      {
+        subjectId: 'bahasa-inggris',
+        title: 'Food, Drinks & Telling Time',
+        summary: 'Mengenal kosakata makanan sehat seperti Rice, Milk, Water serta membaca waktu seperti "Seven o\'clock".',
+        keyPoints: ['I like fruit and milk', 'It is eight o\'clock = Sekarang pukul delapan', 'Drink enough water every day'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k3b6-q1',
+        subjectId: 'pancasila',
+        prompt: 'Contoh kewajiban siswa di lingkungan sekolah yang harus dilakukan sebelum menuntut hak adalah...',
+        options: ['Menjaga kebersihan kelas dan menaati tata tertib', 'Menghabiskan makanan teman', 'Merusak tanaman taman'],
+        correctIndex: 0,
+        penjelasan: 'Melaksanakan piket dan menaati aturan adalah kewajiban siswa agar kelas nyaman.',
+      },
+      {
+        id: 'k3b6-q2',
+        subjectId: 'seni-budaya',
+        prompt: 'Gambar hiasan berulang dengan pola tumbuhan, hewan, atau garis geometris disebut gambar...',
+        options: ['Dekoratif', 'Rangka beton', 'Peta jalan'],
+        correctIndex: 0,
+        penjelasan: 'Gambar dekoratif bertujuan menghias bidang dengan motif garis, bidang, dan warna yang serasi.',
+      },
+      {
+        id: 'k3b6-q3',
+        subjectId: 'bahasa-inggris',
+        prompt: '"It is nine o\'clock" artinya sekarang pukul...',
+        options: ['07.00', '09.00', '10.00'],
+        correctIndex: 1,
+        penjelasan: '"Nine" adalah sembilan, sehingga "nine o\'clock" berarti pukul 09.00.',
+      },
+    ],
+  },
 
   // ==================== KELAS 4 ====================
   {
@@ -1698,6 +2039,118 @@ export const CURRICULUM_BABS: BabDefinition[] = [
         options: ['Memakai pukat harimau dan bom ikan', 'Menjaga terumbu karang dan tidak membuang plastik ke laut', 'Membuang limbah ke sungai'],
         correctIndex: 1,
         penjelasan: 'Terumbu karang adalah tempat hidup ikan; menjaga laut bebas plastik menjaga ekosistem pesisir.',
+      },
+    ],
+  },
+  {
+    id: 'k4-b5',
+    grade: 4,
+    babOrder: 5,
+    title: 'Bab 5: FPB, KPK, Desimal & Puisi Nusantara',
+    subtitle: 'Faktor kelipatan bilangan, luas bangun datar, puisi & wawancara.',
+    subjectsCovered: ['matematika', 'bahasa-indonesia', 'seni-budaya'],
+    mentorNpcId: 'k4-nadia',
+    questTitle: 'Teka-Teki Pola Menara Logika',
+    questInstruction: 'Temui Nadia Pemeta untuk memecahkan kode KPK, luas taman, dan menyusun bait puisi Bab 5!',
+    requiredScrolls: 3,
+    rewardCoins: 90,
+    rewardXp: 185,
+    rewardScore: 485,
+    rewardItemName: 'Kompas Pola Emas Kelas 4',
+    materiCards: [
+      {
+        subjectId: 'matematika',
+        title: 'KPK, FPB & Luas Persegi Panjang',
+        summary: 'KPK adalah kelipatan persekutuan terkecil, sedangkan FPB adalah faktor persekutuan terbesar. Luas persegi panjang = panjang × lebar.',
+        keyPoints: ['Kelipatan 4: 4, 8, 12, 16...', 'Kelipatan 6: 6, 12, 18... → KPK = 12', 'Luas persegi panjang 8 cm × 5 cm = 40 cm²'],
+      },
+      {
+        subjectId: 'bahasa-indonesia',
+        title: 'Menulis Puisi & Melakukan Wawancara',
+        summary: 'Puisi tersusun atas bait dan larik dengan pilihan kata indah. Wawancara dilakukan dengan menyiapkan pertanyaan 5W+1H kepada narasumber.',
+        keyPoints: ['Gunakan bahasa sopan saat mewawancarai narasumber', 'Bacakan puisi dengan ekspresi dan intonasi tepat', 'Catat poin jawaban penting dari narasumber'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k4b5-q1',
+        subjectId: 'matematika',
+        prompt: 'Kelipatan Persekutuan Terkecil (KPK) dari bilangan 4 dan 6 adalah...',
+        options: ['10', '12', '24'],
+        correctIndex: 1,
+        penjelasan: 'Kelipatan 4 = 4, 8, 12, ... dan kelipatan 6 = 6, 12, ... Jadi KPK-nya adalah 12.',
+      },
+      {
+        id: 'k4b5-q2',
+        subjectId: 'matematika',
+        prompt: 'Sebuah papan tulis berukuran panjang 12 cm dan lebar 6 cm pada sketsa. Luas sketsa tersebut adalah...',
+        options: ['18 cm²', '36 cm²', '72 cm²'],
+        correctIndex: 2,
+        penjelasan: 'Luas persegi panjang = panjang × lebar = 12 × 6 = 72 cm².',
+      },
+      {
+        id: 'k4b5-q3',
+        subjectId: 'bahasa-indonesia',
+        prompt: 'Orang yang dimintai keterangan atau informasi saat melakukan wawancara disebut...',
+        options: ['Narasumber', 'Penonton', 'Pelukis'],
+        correctIndex: 0,
+        penjelasan: 'Narasumber adalah pihak yang ahli atau mengetahui topik dan menjawab pertanyaan wawancara.',
+      },
+    ],
+  },
+  {
+    id: 'k4-b6',
+    grade: 4,
+    babOrder: 6,
+    title: 'Bab 6: Norma Sosial, Batik & Gerbang Istana Kelas 4',
+    subtitle: 'Norma masyarakat, sketsa batik, aktivitas harian Inggris, & tantangan akhir.',
+    subjectsCovered: ['pancasila', 'seni-budaya', 'bahasa-inggris'],
+    mentorNpcId: 'k4-surya',
+    questTitle: 'Kunci Istana Pengetahuan Pulau Timur',
+    questInstruction: 'Temui Pak Surya di Pulau Timur untuk menuntaskan Bab 6 dan membuka gerbang menuju Kelas 5!',
+    requiredScrolls: 3,
+    rewardCoins: 100,
+    rewardXp: 210,
+    rewardScore: 530,
+    rewardItemName: 'Kunci Emas Istana Pulau Teka-Teki',
+    materiCards: [
+      {
+        subjectId: 'pancasila',
+        title: 'Norma & Aturan di Masyarakat',
+        summary: 'Norma kesopanan, kesusilaan, agama, dan hukum membantu kehidupan bermasyarakat berjalan tertib, adil, dan damai.',
+        keyPoints: ['Memakai helm saat berkendara adalah aturan lalu lintas', 'Menjaga ketertiban antrean di tempat umum', 'Musyawarah mufakat menyelesaikan perbedaan pendapat'],
+      },
+      {
+        subjectId: 'bahasa-inggris',
+        title: 'Daily Activities (Simple Present)',
+        summary: 'Menceritakan kegiatan rutin setiap hari: "I wake up at five", "She reads books in the library every afternoon".',
+        keyPoints: ['Always = Selalu, Usually = Biasanya', 'Wake up = Bangun tidur, Study = Belajar', 'Tambahkan -s/-es pada kata kerja untuk He/She'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k4b6-q1',
+        subjectId: 'pancasila',
+        prompt: 'Mematuhi rambu lalu lintas dan menyeberang di zebra cross adalah contoh penerapan...',
+        options: ['Norma hukum dan ketertiban umum', 'Pelanggaran aturan', 'Permainan bebas'],
+        correctIndex: 0,
+        penjelasan: 'Aturan lalu lintas merupakan bagian dari norma hukum demi keselamatan bersama.',
+      },
+      {
+        id: 'k4b6-q2',
+        subjectId: 'seni-budaya',
+        prompt: 'Kain tradisional Indonesia yang proses pembuatannya menggunakan malam (lilin) dan canting adalah...',
+        options: ['Batik tulis', 'Kertas origami', 'Plastik cetak'],
+        correctIndex: 0,
+        penjelasan: 'Batik tulis menggunakan canting berisi malam panas untuk menggambar motif khas Nusantara.',
+      },
+      {
+        id: 'k4b6-q3',
+        subjectId: 'bahasa-inggris',
+        prompt: 'Lengkapi kalimat rutin berikut: "Every morning, Dito ______ his teeth before breakfast."',
+        options: ['brush', 'brushes', 'brushing'],
+        correctIndex: 1,
+        penjelasan: 'Subjek tunggal "Dito" (He) pada Simple Present Tense memerlukan kata kerja berakhiran -es: "brushes".',
       },
     ],
   },
@@ -1945,6 +2398,118 @@ export const CURRICULUM_BABS: BabDefinition[] = [
       },
     ],
   },
+  {
+    id: 'k5-b5',
+    grade: 5,
+    babOrder: 5,
+    title: 'Bab 5: Listrik, Magnet & Karya Tulis Ilmiah',
+    subtitle: 'Sifat magnet & energi listrik (IPAS), pengolahan data, serta laporan ilmiah.',
+    subjectsCovered: ['ipas', 'matematika', 'bahasa-indonesia'],
+    mentorNpcId: 'k5-vina',
+    questTitle: 'Eksperimen Kincir & Magnet Lab Muda',
+    questInstruction: 'Temui Kak Vina untuk menguji sifat magnet, rangkaian energi surya, dan menuntaskan Bab 5!',
+    requiredScrolls: 3,
+    rewardCoins: 100,
+    rewardXp: 215,
+    rewardScore: 550,
+    rewardItemName: 'Generator Mini Ilmuwan Muda',
+    materiCards: [
+      {
+        subjectId: 'ipas',
+        title: 'Sifat Magnet & Pemanfaatan Energi Listrik',
+        summary: 'Magnet memiliki kutub utara dan selatan. Kutub senama tolak-menolak, sedangkan kutub berbeda tarik-menarik.',
+        keyPoints: ['Benda feromagnetik: besi, baja, nikel, kobalt', 'Panel surya mengubah cahaya matahari menjadi listrik', 'Matikan alat listrik saat tidak dipakai'],
+      },
+      {
+        subjectId: 'bahasa-indonesia',
+        title: 'Menulis Laporan Hasil Pengamatan',
+        summary: 'Laporan pengamatan ditulis sistematis meliputi judul, tujuan, alat bahan, hasil pengamatan, dan kesimpulan berdasarkan fakta.',
+        keyPoints: ['Gunakan kalimat efektif dan bahasa baku', 'Sertakan data hasil percobaan yang akurat', 'Tulis kesimpulan singkat di bagian akhir'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k5b5-q1',
+        subjectId: 'ipas',
+        prompt: 'Jika kutub utara dua buah magnet batang didekatkan satu sama lain, yang akan terjadi adalah...',
+        options: ['Kedua magnet saling tarik-menarik', 'Kedua magnet saling tolak-menolak', 'Magnet langsung meleleh'],
+        correctIndex: 1,
+        penjelasan: 'Kutub magnet yang senama (Utara dengan Utara) akan saling tolak-menolak.',
+      },
+      {
+        id: 'k5b5-q2',
+        subjectId: 'matematika',
+        prompt: 'Data suhu harian lab selama 4 hari berturut-turut: 24°C, 26°C, 25°C, 25°C. Berapakah jumlah total dan nilai rata-ratanya?',
+        options: ['Total 100°C, rata-rata 25°C', 'Total 96°C, rata-rata 24°C', 'Total 104°C, rata-rata 26°C'],
+        correctIndex: 0,
+        penjelasan: '24 + 26 + 25 + 25 = 100°C; rata-rata = 100 : 4 = 25°C.',
+      },
+      {
+        id: 'k5b5-q3',
+        subjectId: 'bahasa-indonesia',
+        prompt: 'Bagian laporan percobaan yang berisi ringkasan hasil akhir dan pembuktian hipotesis disebut...',
+        options: ['Kesimpulan', 'Daftar belanja', 'Sampul depan'],
+        correctIndex: 0,
+        penjelasan: 'Kesimpulan merangkum temuan utama dari pengamatan atau percobaan yang telah dilakukan.',
+      },
+    ],
+  },
+  {
+    id: 'k5-b6',
+    grade: 5,
+    babOrder: 6,
+    title: 'Bab 6: Bumi-Tata Surya, Pancasila & Observatorium Akhir',
+    subtitle: 'Rotasi bumi, nilai Pancasila, tangga nada, & persiapan menuju Kelas 6.',
+    subjectsCovered: ['ipas', 'pancasila', 'seni-budaya', 'bahasa-inggris'],
+    mentorNpcId: 'k5-dimas',
+    questTitle: 'Misi Kubah Observatorium Bintang',
+    questInstruction: 'Temui Teknisi Dimas di Kubah Observatorium untuk menyelesaikan Bab 6 dan bersiap naik Kelas 6!',
+    requiredScrolls: 3,
+    rewardCoins: 110,
+    rewardXp: 235,
+    rewardScore: 590,
+    rewardItemName: 'Bintang Observatorium Kelas 5',
+    materiCards: [
+      {
+        subjectId: 'ipas',
+        title: 'Rotasi & Revolusi Bumi',
+        summary: 'Rotasi bumi pada porosnya menyebabkan terjadinya siang-malam dan gerak semu harian matahari dari timur ke barat.',
+        keyPoints: ['1 kali rotasi bumi memakan waktu ±24 jam', 'Revolusi bumi mengelilingi matahari ±365 hari', 'Perbedaan waktu WIB, WITA, WIT akibat rotasi'],
+      },
+      {
+        subjectId: 'seni-budaya',
+        title: 'Tangga Nada Diatonis Mayor & Minor',
+        summary: 'Tangga nada diatonis mayor terdengar riang dan bersemangat, sedangkan minor biasanya terdengar syahdu atau khidmat.',
+        keyPoints: ['Contoh lagu mayor: Hari Merdeka, Maju Tak Gentar', 'Contoh lagu minor: Syukur, Mengheningkan Cipta', 'Ragam hias Nusantara memperkaya motif karya'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k5b6-q1',
+        subjectId: 'ipas',
+        prompt: 'Peristiwa terjadinya pergantian siang dan malam di Bumi disebabkan oleh...',
+        options: ['Rotasi Bumi pada porosnya', 'Bulan berhenti bergerak', 'Angin laut dan angin darat'],
+        correctIndex: 0,
+        penjelasan: 'Bumi berputar pada porosnya (rotasi) selama 24 jam sehingga bagian yang menghadap matahari mengalami siang.',
+      },
+      {
+        id: 'k5b6-q2',
+        subjectId: 'seni-budaya',
+        prompt: 'Lagu bertangga nada diatonis mayor umumnya memiliki kesan...',
+        options: ['Riang gembira dan bersemangat', 'Sedih dan lambat sekali', 'Tanpa irama'],
+        correctIndex: 0,
+        penjelasan: 'Tangga nada diatonis mayor (interval 1-1-½-1-1-1-½) memberi nuansa ceria dan penuh semangat.',
+      },
+      {
+        id: 'k5b6-q3',
+        subjectId: 'bahasa-inggris',
+        prompt: 'Kalimat yang tepat untuk menyatakan cita-cita masa depan: "In the future, I want to ______ a scientist."',
+        options: ['be', 'was', 'did'],
+        correctIndex: 0,
+        penjelasan: 'Setelah "want to", kata kerja yang digunakan adalah bentuk dasar (infinitive), yaitu "be".',
+      },
+    ],
+  },
 
   // ==================== KELAS 6 ====================
   {
@@ -2189,6 +2754,118 @@ export const CURRICULUM_BABS: BabDefinition[] = [
       },
     ],
   },
+  {
+    id: 'k6-b5',
+    grade: 6,
+    babOrder: 5,
+    title: 'Bab 5: Lingkaran, Bangun Ruang & Teks Persuasif',
+    subtitle: 'Luas-keliling lingkaran, volume tabung & kerucut, iklim, serta pidato persuasif.',
+    subjectsCovered: ['matematika', 'ipas', 'bahasa-indonesia'],
+    mentorNpcId: 'k6-ratu',
+    questTitle: 'Tantangan Taman Lingkaran & Menara Iklim',
+    questInstruction: 'Temui Ratu Cendekia di Taman Kerajaan, pecahkan hitungan π r² dan bangun ruang untuk Bab 5!',
+    requiredScrolls: 3,
+    rewardCoins: 130,
+    rewardXp: 280,
+    rewardScore: 690,
+    rewardItemName: 'Astrolabe Lingkaran Emas',
+    materiCards: [
+      {
+        subjectId: 'matematika',
+        title: 'Keliling & Luas Lingkaran serta Volume Tabung',
+        summary: 'Keliling lingkaran = π × d atau 2 × π × r. Volume tabung = luas alas lingkaran × tinggi (π × r² × t).',
+        keyPoints: ['Gunakan π = 22/7 untuk jari-jari kelipatan 7', 'Gunakan π = 3,14 jika bukan kelipatan 7', 'Diameter (d) = 2 × jari-jari (r)'],
+      },
+      {
+        subjectId: 'bahasa-indonesia',
+        title: 'Teks Persuasif & Ajakan Menjaga Bumi',
+        summary: 'Teks persuasif bertujuan meyakinkan pembaca dengan data logis dan kalimat ajakan sopan agar melakukan hal positif.',
+        keyPoints: ['Sertakan fakta atau alasan yang kuat', 'Gunakan kata ajakan: marilah, ayo, hendaknya', 'Akhiri dengan pesan harapan yang jelas'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k6b5-q1',
+        subjectId: 'matematika',
+        prompt: 'Diameter sebuah kolam bundar di taman kerajaan adalah 14 meter (π = 22/7). Berapakah keliling kolam tersebut?',
+        options: ['22 meter', '44 meter', '154 meter'],
+        correctIndex: 1,
+        penjelasan: 'Keliling = π × d = (22/7) × 14 = 44 meter.',
+      },
+      {
+        id: 'k6b5-q2',
+        subjectId: 'ipas',
+        prompt: 'Salah satu cara mengurangi dampak pemanasan global dan menjaga stabilitas iklim bumi adalah...',
+        options: ['Menanam pohon, hemat listrik, dan mengurangi sampah plastik', 'Membakar sampah plastik setiap hari', 'Menebang hutan lindung secara liar'],
+        correctIndex: 0,
+        penjelasan: 'Penghijauan menyerap karbon dioksida, sementara hemat energi menurunkan emisi gas rumah kaca.',
+      },
+      {
+        id: 'k6b5-q3',
+        subjectId: 'bahasa-indonesia',
+        prompt: 'Ciri utama paragraf persuasif adalah...',
+        options: ['Berisi ajakan dan bujukan agar pembaca melakukan sesuatu yang positif', 'Hanya berisi daftar angka acak', 'Menceritakan mimpi tanpa pesan'],
+        correctIndex: 0,
+        penjelasan: 'Teks persuasif mendorong dan meyakinkan pembaca agar mengikuti saran penulis.',
+      },
+    ],
+  },
+  {
+    id: 'k6-b6',
+    grade: 6,
+    babOrder: 6,
+    title: 'Bab 6: Proklamasi, Koordinat & Wisuda Agung SD',
+    subtitle: 'Sejarah kemerdekaan, bidang koordinat Kartesius, persatuan & wisuda lulusan SD.',
+    subjectsCovered: ['ipas', 'matematika', 'pancasila', 'bahasa-inggris'],
+    mentorNpcId: 'k6-empu',
+    questTitle: 'Wisuda Agung Pahlawan Penjaga Ilmu',
+    questInstruction: 'Temui Empu Aksara di Singgasana Puncak untuk menyelesaikan Bab 6 dan meraih gelar Wisuda Agung SD!',
+    requiredScrolls: 3,
+    rewardCoins: 150,
+    rewardXp: 320,
+    rewardScore: 760,
+    rewardItemName: 'Mahkota Wisuda Penjaga Ilmu Nusantara',
+    materiCards: [
+      {
+        subjectId: 'ipas',
+        title: 'Makna Proklamasi Kemerdekaan 17 Agustus 1945',
+        summary: 'Proklamasi adalah tonggak berdirinya negara Indonesia yang merdeka dan berdaulat. Pelajar mengisinya dengan tekun belajar dan menjaga persatuan.',
+        keyPoints: ['Teks Proklamasi dirumuskan di rumah Laksamana Maeda', 'Diketik oleh Sayuti Melik dan dibacakan Ir. Soekarno', 'Mengisi kemerdekaan dengan prestasi dan karya nyata'],
+      },
+      {
+        subjectId: 'matematika',
+        title: 'Bidang Koordinat Kartesius (x, y)',
+        summary: 'Letak titik pada bidang koordinat ditulis dalam pasangan berurutan (x, y), di mana x adalah sumbu mendatar dan y sumbu tegak.',
+        keyPoints: ['Titik pusat (0, 0) disebut titik asal', 'Baca angka sumbu X terlebih dahulu, lalu sumbu Y', 'Berguna untuk membaca peta & navigasi'],
+      },
+    ],
+    questions: [
+      {
+        id: 'k6b6-q1',
+        subjectId: 'ipas',
+        prompt: 'Tokoh yang mengetik naskah Proklamasi Kemerdekaan Indonesia pada 17 Agustus 1945 adalah...',
+        options: ['Sayuti Melik', 'Pangeran Diponegoro', 'Sultan Hasanuddin'],
+        correctIndex: 0,
+        penjelasan: 'Sayuti Melik mengetik naskah asli Proklamasi tulisan tangan Ir. Soekarno.',
+      },
+      {
+        id: 'k6b6-q2',
+        subjectId: 'matematika',
+        prompt: 'Pada bidang koordinat Kartesius, titik B terletak 4 satuan ke kanan pada sumbu X dan 3 satuan ke atas pada sumbu Y. Koordinat titik B adalah...',
+        options: ['(3, 4)', '(4, 3)', '(4, -3)'],
+        correctIndex: 1,
+        penjelasan: 'Penulisan koordinat selalu dimulai dari sumbu mendatar X lalu sumbu tegak Y, sehingga menjadi (4, 3).',
+      },
+      {
+        id: 'k6b6-q3',
+        subjectId: 'pancasila',
+        prompt: 'Sikap pemimpin muda yang mencerminkan sila ke-4 Pancasila saat rapat kelas adalah...',
+        options: ['Mengajak teman bermusyawarah dan menghargai suara terbanyak', 'Memaksakan kehendak pribadi', 'Meninggalkan ruangan saat diskusi'],
+        correctIndex: 0,
+        penjelasan: 'Sila ke-4 mengutamakan musyawarah mufakat dengan bijaksana dan menghargai pendapat semua anggota.',
+      },
+    ],
+  },
 ];
 
 export function getBabsByGrade(grade: GradeNumber): BabDefinition[] {
@@ -2197,7 +2874,7 @@ export function getBabsByGrade(grade: GradeNumber): BabDefinition[] {
   );
 }
 
-export function getBabDefinition(grade: GradeNumber, babOrder: 1 | 2 | 3 | 4): BabDefinition {
+export function getBabDefinition(grade: GradeNumber, babOrder: BabOrder): BabDefinition {
   return (
     CURRICULUM_BABS.find((b) => b.grade === grade && b.babOrder === babOrder) ??
     CURRICULUM_BABS[0]

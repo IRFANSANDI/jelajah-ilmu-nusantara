@@ -8,7 +8,7 @@ export type WorldId =
   | 'pulau-budaya'
   | 'puncak-logika';
 
-export type AvatarId = 'bima' | 'sari';
+export type AvatarId = 'bima' | 'sari' | 'rafi' | 'nadia';
 
 export type AccessoryId =
   | 'none'
